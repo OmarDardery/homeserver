@@ -101,8 +101,8 @@ def printer(nozzle, a):
         "machine_max_acceleration_extruding": [str(a.accel)],
         "machine_max_acceleration_retracting": ["1500"],
         "machine_max_acceleration_travel": [str(a.accel)],
-        "machine_max_speed_x": ["250"],
-        "machine_max_speed_y": ["250"],
+        "machine_max_speed_x": ["300"],
+        "machine_max_speed_y": ["300"],
         "machine_max_speed_z": ["15"],
         "machine_max_speed_e": ["60"],
         "machine_max_jerk_x": ["5"],
@@ -129,7 +129,7 @@ def printer(nozzle, a):
 # --------------------------------------------------------------- processes
 
 def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
-            speeds, infill, a, flow, flow_outer, accel_frac, extra=None):
+            speeds, infill, a, flow, flow_outer, accel_frac, max_print_accel=None, extra=None):
     w = widths
     fo = flow_outer
     s = {
@@ -142,6 +142,7 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "gap": speeds["gap"],
     }
     acc = a.accel
+    p_acc = min(acc, max_print_accel) if max_print_accel else acc
     p = {
         "type": "process",
         "name": name,
@@ -202,7 +203,7 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "initial_layer_speed": str(capped(25, w["first"], first_layer, fo)),
         "initial_layer_infill_speed": str(capped(40, w["first"], first_layer, flow)),
         "slow_down_layers": "2",
-        "travel_speed": "250",                # = Klipper max_velocity
+        "travel_speed": "300",                # = Klipper max_velocity
         "support_speed": str(s["solid"]),
         "support_interface_speed": "60",
         "detect_overhang_wall": "1",
@@ -213,14 +214,15 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "overhang_3_4_speed": "25",
         "overhang_4_4_speed": "15",
 
-        # Accelerations (mm/s^2): fractions of --accel, like the X1C profile
-        "default_acceleration": str(acc),
-        "outer_wall_acceleration": str(r50(acc * accel_frac["outer"])),
-        "inner_wall_acceleration": str(acc),
-        "sparse_infill_acceleration": str(acc),
-        "internal_solid_infill_acceleration": str(acc),
-        "top_surface_acceleration": str(r50(acc * accel_frac["top"])),
-        "bridge_acceleration": str(r50(acc * 0.5)),
+        # Accelerations (mm/s^2): fractions of --accel, like the X1C profile;
+        # p_acc caps thick-layer printing accel so Bowden PA stays under 60 mm/s E.
+        "default_acceleration": str(p_acc),
+        "outer_wall_acceleration": str(r50(p_acc * accel_frac["outer"])),
+        "inner_wall_acceleration": str(p_acc),
+        "sparse_infill_acceleration": str(p_acc),
+        "internal_solid_infill_acceleration": str(p_acc),
+        "top_surface_acceleration": str(r50(p_acc * accel_frac["top"])),
+        "bridge_acceleration": str(r50(p_acc * 0.5)),
         "travel_acceleration": str(acc),
         "initial_layer_acceleration": str(min(acc, 500)),
         "initial_layer_travel_acceleration": str(min(acc, 1500)),
@@ -276,7 +278,7 @@ def ringing_tower(printer_name):
         "small_perimeter_speed": "100",
         "enable_overhang_speed": "0",
         "initial_layer_speed": "30",
-        "travel_speed": "250",
+        "travel_speed": "300",
         "elefant_foot_compensation": "0.15",
         "accel_to_decel_enable": "0",
         "default_jerk": "0",
@@ -348,7 +350,7 @@ def petg(name, temp, flow_ratio, flow, vendor="Patron", ringing=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--accel", type=int, default=1500)
+    ap.add_argument("--accel", type=int, default=2000)
     ap.add_argument("--temp", type=int, default=240)
     ap.add_argument("--flow", type=float, default=16.0)
     ap.add_argument("--flow-outer", type=float, default=10.0)
@@ -365,29 +367,30 @@ def main():
             "0.12mm Fine @HyperCube", n04, layer=0.12, first_layer=0.20,
             widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.40, "first": 0.48},
             walls=4, top=9, bottom=6, infill="gyroid",
-            speeds={"outer": 55, "inner": 95, "infill": 120, "solid": 85, "top": 45, "gap": 40},
+            speeds={"outer": 85, "inner": 160, "infill": 200, "solid": 140, "top": 75, "gap": 65},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.35, "top": 0.30},
         ),
         process(
             "0.16mm Quality @HyperCube", n04, layer=0.16, first_layer=0.24,
             widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.40, "first": 0.50},
             walls=3, top=7, bottom=5, infill="gyroid",
-            speeds={"outer": 60, "inner": 110, "infill": 140, "solid": 95, "top": 50, "gap": 45},
-            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.35, "top": 0.30},
+            speeds={"outer": 95, "inner": 175, "infill": 200, "solid": 155, "top": 80, "gap": 70},
+            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.40, "top": 0.35},
         ),
         process(
             "0.20mm Standard @HyperCube", n04, layer=0.20, first_layer=0.24,
             widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.42, "first": 0.50},
             walls=3, top=5, bottom=4, infill="gyroid",
-            speeds={"outer": 75, "inner": 140, "infill": 180, "solid": 130, "top": 65, "gap": 55},
+            speeds={"outer": 105, "inner": 175, "infill": 180, "solid": 165, "top": 95, "gap": 80},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.50, "top": 0.40},
         ),
         process(
             "0.28mm Fast @HyperCube", n04, layer=0.28, first_layer=0.28,
             widths={"outer": 0.45, "inner": 0.48, "infill": 0.48, "top": 0.42, "first": 0.50},
             walls=2, top=4, bottom=3, infill="adaptivecubic",
-            speeds={"outer": 70, "inner": 120, "infill": 150, "solid": 120, "top": 70, "gap": 60},
+            speeds={"outer": 80, "inner": 120, "infill": 150, "solid": 120, "top": 85, "gap": 80},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.60, "top": 0.50},
+            max_print_accel=1500,  # Bowden PA=0.65 hits 60 mm/s E velocity at ~1470 mm/s^2 on 0.28mm
         ),
         ringing_tower(n04),
         petg(FIL, a.temp, a.flow_ratio, a.flow, vendor="Patron"),
