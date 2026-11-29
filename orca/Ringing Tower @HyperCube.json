@@ -41,5 +41,6 @@
     "bridge_acceleration": "0",
     "travel_acceleration": "0",
     "initial_layer_acceleration": "0",
-    "initial_layer_travel_acceleration": "0"
+    "initial_layer_travel_acceleration": "0",
+    "version": "2.0.0.0"
 }

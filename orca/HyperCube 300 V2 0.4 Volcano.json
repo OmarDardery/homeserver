@@ -115,5 +115,6 @@
     "extruder_offset": [
         "0x0"
     ],
-    "silent_mode": "0"
+    "silent_mode": "0",
+    "version": "2.0.0.0"
 }

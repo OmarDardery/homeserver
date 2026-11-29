@@ -34,6 +34,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FIL = "Patron PETG HS @HyperCube"
+ORCA_PRESET_VERSION = "2.0.0.0"
 
 START_GCODE = (
     "START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] "
@@ -355,6 +356,8 @@ def main():
     ]
 
     for prof in profiles:
+        # OrcaSlicer's importer silently skips presets without a version
+        prof["version"] = ORCA_PRESET_VERSION
         path = HERE / f"{prof['name']}.json"
         path.write_text(json.dumps(prof, indent=4) + "\n")
         if prof["type"] == "process" and prof["default_acceleration"] != "0":
@@ -376,7 +379,7 @@ def main():
             z.writestr(arc, json.dumps(prof, indent=4) + "\n")
             lists[folder[prof["type"]]].append(arc)
         z.writestr("bundle_structure.json", json.dumps({
-            "bundle_id": f"offline_{n04}_{int(time.time())}",
+            "bundle_id": f"offline_hypercube300_{int(time.time())}",
             "bundle_type": "printer config bundle",
             "printer_preset_name": n04,
             "version": "",
