@@ -15,7 +15,6 @@ Re-run after each calibration with the new result; nothing else needs editing:
                 0.4 nozzle: Orca max-flow test result minus 10-20 %
   --flow-outer  max volumetric speed for outer walls and top surfaces
                 (where the max-flow test stops being glossy)
-  --flow-06, --flow-outer-06   the same two limits for the 0.6 nozzle
   --flow-ratio  OrcaSlicer flow-rate test result
   --retract     retraction test result (mm); also set [firmware_retraction]
 
@@ -100,8 +99,8 @@ def printer(nozzle, a):
         "machine_max_jerk_y": ["5"],
         "machine_max_jerk_z": ["0.4"],
         "machine_max_jerk_e": ["2.5"],
-        "min_layer_height": ["0.08" if nozzle == 0.4 else "0.15"],
-        "max_layer_height": ["0.3" if nozzle == 0.4 else "0.45"],
+        "min_layer_height": ["0.08"],
+        "max_layer_height": ["0.3"],
 
         "thumbnails": "32x32/PNG,300x300/PNG",
         "machine_start_gcode": START_GCODE,
@@ -110,9 +109,8 @@ def printer(nozzle, a):
         "machine_pause_gcode": "PAUSE",
         "layer_change_gcode": "",
         "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]",
-        "default_print_profile": "0.20mm Standard @HyperCube" if nozzle == 0.4
-                                 else "0.30mm Fast @HyperCube 0.6",
-        "default_filament_profile": [FIL if nozzle == 0.4 else f"{FIL} 0.6"],
+        "default_print_profile": "0.20mm Standard @HyperCube",
+        "default_filament_profile": [FIL],
         "bed_exclude_area": [],
         "extruder_offset": ["0x0"],
         "silent_mode": "0",
@@ -325,18 +323,15 @@ def main():
     ap.add_argument("--temp", type=int, default=240)
     ap.add_argument("--flow", type=float, default=16.0)
     ap.add_argument("--flow-outer", type=float, default=10.0)
-    ap.add_argument("--flow-06", type=float, default=20.0)
-    ap.add_argument("--flow-outer-06", type=float, default=14.0)
     ap.add_argument("--flow-ratio", type=float, default=1.03)
     ap.add_argument("--retract", type=float, default=3.5)
     a = ap.parse_args()
 
-    p04, p06 = printer(0.4, a), printer(0.6, a)
-    n04, n06 = p04["name"], p06["name"]
+    p04 = printer(0.4, a)
+    n04 = p04["name"]
 
     profiles = [
         p04,
-        p06,
         process(
             "0.20mm Standard @HyperCube", n04, layer=0.20, first_layer=0.24,
             widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.42, "first": 0.5},
@@ -351,16 +346,8 @@ def main():
             speeds={"outer": 70, "inner": 120, "infill": 150, "solid": 120, "top": 70, "gap": 60},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.6, "top": 0.5},
         ),
-        process(
-            "0.30mm Fast @HyperCube 0.6", n06, layer=0.30, first_layer=0.30,
-            widths={"outer": 0.62, "inner": 0.65, "infill": 0.68, "top": 0.6, "first": 0.7},
-            walls=2, top=4, bottom=3, infill="adaptivecubic",
-            speeds={"outer": 60, "inner": 100, "infill": 130, "solid": 100, "top": 60, "gap": 50},
-            a=a, flow=a.flow_06, flow_outer=a.flow_outer_06, accel_frac={"outer": 0.6, "top": 0.5},
-        ),
         ringing_tower(n04),
         petg(FIL, n04, a, a.flow, a.flow_outer),
-        petg(f"{FIL} 0.6", n06, a, a.flow_06, a.flow_outer_06),
         petg(f"{FIL} (ringing test)", n04, a, a.flow, a.flow, ringing=True),
     ]
 

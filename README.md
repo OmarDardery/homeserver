@@ -122,12 +122,11 @@ The 28 Nov values were measured at 225 °C, which the Volcano cannot melt fast e
 
 | Profile | Use |
 |---|---|
-| `HyperCube 300 V2 0.4 Volcano`, `… 0.6 Volcano` | printers: Klipper flavour, START_PRINT/END_PRINT/M600, object labels, Bowden retraction, spiral z-hop 0.2 mm |
+| `HyperCube 300 V2 0.4 Volcano` | printer: Klipper flavour, START_PRINT/END_PRINT/M600, object labels, Bowden retraction, spiral z-hop 0.2 mm |
 | `0.20mm Standard @HyperCube` | quality: X1C-style line widths, 3 walls, gyroid, outer wall at half acceleration |
-| `0.28mm Fast @HyperCube` | functional parts on the 0.4 nozzle |
-| `0.30mm Fast @HyperCube 0.6` | functional parts on a 0.6 Volcano nozzle (much higher flow) |
+| `0.28mm Fast @HyperCube` | functional parts |
 | `Ringing Tower @HyperCube` | input shaper test only (no slicer acceleration, constant 100 mm/s walls) |
-| `Patron PETG HS @HyperCube` (+ `0.6`, `(ringing test)`) | 240 °C, bed 75/80 °C, separate outer-wall flow limit, fan 30–80 %, slow down below 10 s layers |
+| `Patron PETG HS @HyperCube` (+ `(ringing test)`) | 240 °C, bed 75/80 °C, separate outer-wall flow limit, fan 30–80 %, slow down below 10 s layers |
 
 Speeds in the processes are already capped by the filament flow limits, so they show what the printer really does. In OrcaSlicer use **File → Import → Import Configs…** and select all the JSON files. If import is refused, copy them into `~/.config/OrcaSlicer/user/default/machine`, `process` and `filament` respectively and restart OrcaSlicer.
 
