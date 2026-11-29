@@ -124,7 +124,7 @@ def printer(nozzle, a):
 # --------------------------------------------------------------- processes
 
 def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
-            speeds, infill, a, flow, flow_outer, accel_frac, extra=None):
+            speeds, infill, a, flow, flow_outer, accel_frac):
     w = widths
     fo = flow_outer
     s = {
@@ -182,8 +182,8 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "gap_infill_speed": str(s["gap"]),
         "small_perimeter_speed": "50%",
         "bridge_speed": "30",
-        "initial_layer_speed": "30",
-        "initial_layer_infill_speed": "50",
+        "initial_layer_speed": str(capped(25, w["first"], first_layer, fo)),
+        "initial_layer_infill_speed": str(capped(35, w["first"], first_layer, flow)),
         "travel_speed": "250",                # = Klipper max_velocity
         "support_speed": str(s["solid"]),
         "support_interface_speed": "60",
@@ -202,7 +202,7 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "top_surface_acceleration": str(r50(acc * accel_frac["top"])),
         "bridge_acceleration": str(r50(acc * 0.5)),
         "travel_acceleration": str(acc),
-        "initial_layer_acceleration": "500",
+        "initial_layer_acceleration": str(min(acc, 500)),
         "initial_layer_travel_acceleration": str(min(acc, 1500)),
         "accel_to_decel_enable": "0",         # Klipper minimum_cruise_ratio does it
         "default_jerk": "0",                  # Klipper uses square_corner_velocity
@@ -211,14 +211,14 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "exclude_object": "1",
         "gcode_label_objects": "1",
         "enable_arc_fitting": "1",
-        "skirt_loops": "0",
+        "skirt_loops": "1",
+        "skirt_distance": "3",
         "brim_type": "auto_brim",
         "brim_width": "5",
         "enable_support": "0",
         "support_type": "tree(auto)",
         "support_threshold_angle": "30",
     }
-    p.update(extra or {})
     return p
 
 
@@ -342,6 +342,13 @@ def main():
             walls=3, top=5, bottom=4, infill="gyroid",
             speeds={"outer": 90, "inner": 160, "infill": 200, "solid": 150, "top": 80, "gap": 60},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.5, "top": 0.4},
+        ),
+        process(
+            "0.16mm Quality @HyperCube", n04, layer=0.16, first_layer=0.24,
+            widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.42, "first": 0.5},
+            walls=3, top=7, bottom=5, infill="gyroid",
+            speeds={"outer": 45, "inner": 85, "infill": 105, "solid": 75, "top": 35, "gap": 35},
+            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.35, "top": 0.3},
         ),
         process(
             "0.28mm Fast @HyperCube", n04, layer=0.28, first_layer=0.28,
