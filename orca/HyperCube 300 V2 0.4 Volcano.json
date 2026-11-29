@@ -40,10 +40,13 @@
         "1"
     ],
     "z_hop": [
-        "0.4"
+        "0.2"
     ],
     "z_hop_types": [
-        "Normal Lift"
+        "Spiral Lift"
+    ],
+    "retract_lift_above": [
+        "0.3"
     ],
     "machine_limits_usage": "time_estimate_only",
     "machine_max_acceleration_x": [
@@ -68,10 +71,10 @@
         "1500"
     ],
     "machine_max_speed_x": [
-        "200"
+        "250"
     ],
     "machine_max_speed_y": [
-        "200"
+        "250"
     ],
     "machine_max_speed_z": [
         "15"
@@ -80,10 +83,10 @@
         "50"
     ],
     "machine_max_jerk_x": [
-        "4"
+        "5"
     ],
     "machine_max_jerk_y": [
-        "4"
+        "5"
     ],
     "machine_max_jerk_z": [
         "0.4"
@@ -91,11 +94,11 @@
     "machine_max_jerk_e": [
         "2.5"
     ],
-    "max_layer_height": [
-        "0.3"
-    ],
     "min_layer_height": [
         "0.08"
+    ],
+    "max_layer_height": [
+        "0.3"
     ],
     "thumbnails": "32x32/PNG,300x300/PNG",
     "machine_start_gcode": "START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] EXTRUDER_TEMP=[nozzle_temperature_initial_layer]\n; Add SOAK=10 for a 10 min heat soak, SMOOTH=1 for gentle motion",

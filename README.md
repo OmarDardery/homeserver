@@ -82,9 +82,9 @@ From a checkout, `sudo ./klipper-deploy.sh --restart` does the same.
 
 Deploys keep the printer's SAVE_CONFIG block, back up replaced files to `deploy-backups/` in the config directory (five kept), and, if Klipper reports a configuration error after the restart, restore the previous files automatically. A board communication error (for example a firmware protocol mismatch after a Klipper update) is reported, not rolled back; reflash the SKR in that case.
 
-The purge primes the nozzle, draws two solid 0.8 mm × 0.4 mm lines just in front of the printed objects (inside the adaptive mesh; front edge if objects are not labelled) and wipes without retracting, so the first layer starts with a full nozzle. Macros: `LOAD_FILAMENT` / `UNLOAD_FILAMENT` (`TEMP=`, `BOWDEN=` tube length, default 450 mm: measure yours), `M600` filament change (pause and park), firmware retraction (`G10`/`G11`, tune live with `SET_RETRACTION`), optional heat soak (`START_PRINT ... SOAK=10`), and skew correction that loads automatically once a `default` profile is saved. `[input_shaper]` is present but off until frequencies are set (OrcaSlicer's Input Shaping Frequency and Damping tests, or `SHAPER_CALIBRATE` once an ADXL345 is wired). To stop the frame shaking, motion limits are gentler (acceleration 1500, corner speed 4); `SMOOTH_MODE` lowers them further at runtime (also `START_PRINT ... SMOOTH=1`), `NORMAL_MODE` restores them.
+The purge primes the nozzle, draws two solid 0.8 mm × 0.4 mm lines just in front of the printed objects (inside the adaptive mesh; front edge if objects are not labelled) and wipes without retracting, so the first layer starts with a full nozzle. Macros: `LOAD_FILAMENT` / `UNLOAD_FILAMENT` (`TEMP=`, `BOWDEN=` tube length, default 450 mm: measure yours), `M600` filament change (pause and park), firmware retraction (`G10`/`G11`, tune live with `SET_RETRACTION`), optional heat soak (`START_PRINT ... SOAK=10`), and skew correction that loads automatically once a `default` profile is saved. `[input_shaper]` is present but off until frequencies are set (`RINGING_TEST`, below). `max_accel` (1500 until input shaping is tuned) is a hard ceiling: slicer `SET_VELOCITY_LIMIT` commands are always clamped to it, so a stock slicer profile cannot shake the frame. `SMOOTH_MODE` lowers the ceiling further at runtime (also `START_PRINT ... SMOOTH=1`), `NORMAL_MODE` restores it. Corner speed is Klipper's default 5, which input shaping assumes.
 
-Set the OrcaSlicer start G-code to `START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] EXTRUDER_TEMP=[nozzle_temperature_initial_layer]` and the end G-code to `END_PRINT`, and enable "Exclude objects" so START_PRINT probes an adaptive mesh over the printed area only. Still to tune: input shaper frequencies (OrcaSlicer test or an ADXL345) and the bed screw positions for `SCREWS_TILT_CALCULATE`.
+Set the OrcaSlicer start G-code to `START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] EXTRUDER_TEMP=[nozzle_temperature_initial_layer]` and the end G-code to `END_PRINT`, and enable "Exclude objects" so START_PRINT probes an adaptive mesh over the printed area only. Still to tune: the bed screw positions for `SCREWS_TILT_CALCULATE`.
 
 ### Calibration (28 Nov 2026, Patron PETG)
 
@@ -101,11 +101,37 @@ Set the OrcaSlicer start G-code to `START_PRINT BED_TEMP=[bed_temperature_initia
 
 Re-run the flow, temperature and retraction tests for a new filament.
 
+### Tuning plan (29 Nov 2026)
+
+The 28 Nov values were measured at 225 °C, which the Volcano cannot melt fast enough at the speeds sliced, and possibly on damp PETG. Redo them in this order; after each step put the result into `orca/gen_profiles.py` (flag in brackets) and rerun it:
+
+1. Dry the PETG: 60 °C for 8 h (Patron's spec). Keep it with desiccant.
+2. Mechanics: solid base instead of the wobbly table, both CoreXY belts plucked to the same pitch, no play in the bushings, Z couplers and screws straight.
+3. Temperature tower 255 → 230 °C (`--temp`, default 240).
+4. Max volumetric speed, start 8, end 24, step 0.5. Where the surface loses gloss → `--flow-outer`; where it fails, minus 10–20 % → `--flow`.
+5. Input shaping (no accelerometer). Console `RINGING_TEST`, then print `orca/ringing_tower.stl` with process `Ringing Tower @HyperCube` and filament `Patron PETG HS @HyperCube (ringing test)`; do not rotate it. Acceleration rises 1500 + 500 every 5 mm. Next to the X and Y marks count N ripples over D mm: frequency = 100 × N / D. Put both in `[input_shaper]`, `FIRMWARE_RESTART`, then `RINGING_TEST SHAPER=mzv` and `RINGING_TEST SHAPER=ei` and keep the cleaner one (prefer MZV below about 40 Hz: EI smooths more). Below 20–25 Hz, stiffen the frame first. Set `max_accel` to the highest band that is still sharp (`--accel`).
+6. Pressure advance: OrcaSlicer PA pattern (`printer.cfg` `pressure_advance`).
+7. Flow ratio: OrcaSlicer flow test, pass 1 and 2 (`--flow-ratio`).
+8. Retraction 1–4 mm (`--retract`, and `[firmware_retraction]`).
+9. First layer: raise `z_offset` with live babystep until the lines just touch.
+10. Skew: Klipper XY skew object, `SET_SKEW`, `SKEW_PROFILE SAVE=default`.
+
 ## OrcaSlicer profile
 
-[orca/](orca) holds the HyperCube profiles: printer `HyperCube 300 V2 0.4 Volcano` (Klipper flavour, 300 × 300 × 300, START_PRINT/END_PRINT/M600 wired up, object labels on, Bowden retraction 3.5 mm), process `0.20mm Standard @HyperCube` and filament `Patron PETG HS @HyperCube` (230/225 °C, flow 1.03, bed 70/65 °C). In OrcaSlicer use **File → Import → Import Configs…** and select the three JSON files. If import is refused, copy them into `~/.config/OrcaSlicer/user/default/machine`, `process` and `filament` respectively and restart OrcaSlicer.
+[orca/](orca) holds the HyperCube profiles, all written by `uv run orca/gen_profiles.py` (see its `--help`; rerun it after each calibration instead of editing the JSON):
 
-They were tested by slicing with OrcaSlicer 2.5.2 and running the resulting G-code through Klipper in batch mode against this configuration. Smooth mode is a ceiling: OrcaSlicer's per-feature acceleration commands are clamped to it while `SMOOTH_MODE` is active.
+| Profile | Use |
+|---|---|
+| `HyperCube 300 V2 0.4 Volcano`, `… 0.6 Volcano` | printers: Klipper flavour, START_PRINT/END_PRINT/M600, object labels, Bowden retraction, spiral z-hop 0.2 mm |
+| `0.20mm Standard @HyperCube` | quality: X1C-style line widths, 3 walls, gyroid, outer wall at half acceleration |
+| `0.28mm Fast @HyperCube` | functional parts on the 0.4 nozzle |
+| `0.30mm Fast @HyperCube 0.6` | functional parts on a 0.6 Volcano nozzle (much higher flow) |
+| `Ringing Tower @HyperCube` | input shaper test only (no slicer acceleration, constant 100 mm/s walls) |
+| `Patron PETG HS @HyperCube` (+ `0.6`, `(ringing test)`) | 240 °C, bed 75/80 °C, separate outer-wall flow limit, fan 30–80 %, slow down below 10 s layers |
+
+Speeds in the processes are already capped by the filament flow limits, so they show what the printer really does. In OrcaSlicer use **File → Import → Import Configs…** and select all the JSON files. If import is refused, copy them into `~/.config/OrcaSlicer/user/default/machine`, `process` and `filament` respectively and restart OrcaSlicer.
+
+The earlier profiles were tested by slicing with OrcaSlicer 2.5.2 and running the G-code through Klipper in batch mode against this configuration; the generated ones have had their keys checked against OrcaSlicer's source but not been sliced yet.
 
 
 Re-run the installation command to refresh the managed module; the host flake pins the initial Nixpkgs revision. Update that revision deliberately in `/etc/nixos/flake.nix` before rebuilding if desired. Rebuild with `sudo nixos-rebuild switch --flake path:/etc/nixos#homeserver`. Use `sudo nixos-rebuild switch --rollback` to roll back an activated generation; printer data is not rolled back. Back up `/etc/nixos` and `/srv/printer_data` separately. Do not run during an active print.
