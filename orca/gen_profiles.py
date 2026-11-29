@@ -77,8 +77,8 @@ def printer(nozzle, a):
         "use_relative_e_distances": "1",
         "use_firmware_retraction": "0",
 
-        # Bowden PETG HS retraction/wipe; z-hop only above the first layers,
-        # spiral lift to avoid scarring top surfaces
+        # Bowden PETG HS retraction/wipe; z-hop disabled for faster travels
+        # (re-enable z_hop to 0.2 if tall thin parts need clearance)
         "retraction_length": [f"{a.retract:g}"],
         "retraction_speed": ["40"],
         "deretraction_speed": ["30"],
@@ -87,7 +87,7 @@ def printer(nozzle, a):
         "retract_before_wipe": ["70%"],
         "wipe": ["1"],
         "wipe_distance": ["2"],
-        "z_hop": ["0.2"],
+        "z_hop": ["0"],
         "z_hop_types": ["Spiral Lift"],
         "retract_lift_above": ["0.3"],
 
@@ -97,14 +97,14 @@ def printer(nozzle, a):
         "machine_max_acceleration_x": [str(a.accel)],
         "machine_max_acceleration_y": [str(a.accel)],
         "machine_max_acceleration_z": ["150"],
-        "machine_max_acceleration_e": ["1500"],
+        "machine_max_acceleration_e": ["2500"],
         "machine_max_acceleration_extruding": [str(a.accel)],
-        "machine_max_acceleration_retracting": ["1500"],
+        "machine_max_acceleration_retracting": ["2500"],
         "machine_max_acceleration_travel": [str(a.accel)],
-        "machine_max_speed_x": ["300"],
-        "machine_max_speed_y": ["300"],
+        "machine_max_speed_x": ["350"],
+        "machine_max_speed_y": ["350"],
         "machine_max_speed_z": ["15"],
-        "machine_max_speed_e": ["60"],
+        "machine_max_speed_e": ["90"],
         "machine_max_jerk_x": ["5"],
         "machine_max_jerk_y": ["5"],
         "machine_max_jerk_z": ["0.4"],
@@ -197,25 +197,25 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "top_surface_speed": str(s["top"]),
         "gap_infill_speed": str(s["gap"]),
         "small_perimeter_speed": "50%",
-        "bridge_speed": "30",
+        "bridge_speed": "35",
         "bridge_flow": "0.95",
         "thick_bridges": "0",
-        "initial_layer_speed": str(capped(25, w["first"], first_layer, fo)),
-        "initial_layer_infill_speed": str(capped(40, w["first"], first_layer, flow)),
-        "slow_down_layers": "2",
-        "travel_speed": "300",                # = Klipper max_velocity
+        "initial_layer_speed": str(capped(35, w["first"], first_layer, fo)),
+        "initial_layer_infill_speed": str(capped(60, w["first"], first_layer, flow)),
+        "slow_down_layers": "1",
+        "travel_speed": "350",                # = Klipper max_velocity
         "support_speed": str(s["solid"]),
-        "support_interface_speed": "60",
+        "support_interface_speed": "80",
         "detect_overhang_wall": "1",
         "overhang_reverse": "1",
         "enable_overhang_speed": "1",
-        "overhang_1_4_speed": "60",
-        "overhang_2_4_speed": "40",
-        "overhang_3_4_speed": "25",
-        "overhang_4_4_speed": "15",
+        "overhang_1_4_speed": "70",
+        "overhang_2_4_speed": "45",
+        "overhang_3_4_speed": "30",
+        "overhang_4_4_speed": "20",
 
         # Accelerations (mm/s^2): fractions of --accel, like the X1C profile;
-        # p_acc caps thick-layer printing accel so Bowden PA stays under 60 mm/s E.
+        # p_acc caps thick-layer printing accel so Bowden PA stays under 90 mm/s E.
         "default_acceleration": str(p_acc),
         "outer_wall_acceleration": str(r50(p_acc * accel_frac["outer"])),
         "inner_wall_acceleration": str(p_acc),
@@ -224,8 +224,8 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "top_surface_acceleration": str(r50(p_acc * accel_frac["top"])),
         "bridge_acceleration": str(r50(p_acc * 0.5)),
         "travel_acceleration": str(acc),
-        "initial_layer_acceleration": str(min(acc, 500)),
-        "initial_layer_travel_acceleration": str(min(acc, 1500)),
+        "initial_layer_acceleration": str(min(acc, 800)),
+        "initial_layer_travel_acceleration": str(min(acc, 2000)),
         "accel_to_decel_enable": "0",         # Klipper minimum_cruise_ratio does it
         "default_jerk": "0",                  # Klipper uses square_corner_velocity
 
@@ -277,8 +277,8 @@ def ringing_tower(printer_name):
         "inner_wall_speed": "100",
         "small_perimeter_speed": "100",
         "enable_overhang_speed": "0",
-        "initial_layer_speed": "30",
-        "travel_speed": "300",
+        "initial_layer_speed": "35",
+        "travel_speed": "350",
         "elefant_foot_compensation": "0.15",
         "accel_to_decel_enable": "0",
         "default_jerk": "0",
@@ -323,8 +323,8 @@ def petg(name, temp, flow_ratio, flow, vendor="Patron", ringing=False):
         "eng_plate_temp": bed, "eng_plate_temp_initial_layer": bed0,
         "supertack_plate_temp": bed, "supertack_plate_temp_initial_layer": bed0,
         "textured_cool_plate_temp": bed, "textured_cool_plate_temp_initial_layer": bed0,
-        # Cooling: fan ramps from min (layer time 30 s) to max (10 s);
-        # layers faster than 10 s are slowed down (small parts, pillars)
+        # Cooling: fan ramps from min (layer time 25 s) to max (7 s);
+        # layers faster than 7 s are slowed down (small parts, pillars)
         "fan_min_speed": ["25"],
         "fan_max_speed": ["75"],
         "overhang_fan_speed": ["100"],
@@ -332,9 +332,9 @@ def petg(name, temp, flow_ratio, flow, vendor="Patron", ringing=False):
         "reduce_fan_stop_start_freq": ["1"],
         "close_fan_the_first_x_layers": ["3"],
         "full_fan_speed_layer": ["5"],
-        "fan_cooling_layer_time": ["30"],
-        "slow_down_layer_time": ["10"],
-        "slow_down_min_speed": ["15"],
+        "fan_cooling_layer_time": ["25"],
+        "slow_down_layer_time": ["7"],
+        "slow_down_min_speed": ["20"],
         "slow_down_for_layer_cooling": ["1"],
         "dont_slow_down_outer_wall": ["0"],
         # Pressure advance lives in printer.cfg [extruder]
@@ -350,10 +350,10 @@ def petg(name, temp, flow_ratio, flow, vendor="Patron", ringing=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--accel", type=int, default=2000)
-    ap.add_argument("--temp", type=int, default=240)
-    ap.add_argument("--flow", type=float, default=16.0)
-    ap.add_argument("--flow-outer", type=float, default=10.0)
+    ap.add_argument("--accel", type=int, default=3500)
+    ap.add_argument("--temp", type=int, default=245)
+    ap.add_argument("--flow", type=float, default=20.0)
+    ap.add_argument("--flow-outer", type=float, default=13.0)
     ap.add_argument("--flow-ratio", type=float, default=1.03)
     ap.add_argument("--retract", type=float, default=3.5)
     a = ap.parse_args()
@@ -367,35 +367,35 @@ def main():
             "0.12mm Fine @HyperCube", n04, layer=0.12, first_layer=0.20,
             widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.40, "first": 0.48},
             walls=4, top=9, bottom=6, infill="gyroid",
-            speeds={"outer": 85, "inner": 160, "infill": 200, "solid": 140, "top": 75, "gap": 65},
+            speeds={"outer": 110, "inner": 220, "infill": 260, "solid": 200, "top": 95, "gap": 90},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.35, "top": 0.30},
         ),
         process(
             "0.16mm Quality @HyperCube", n04, layer=0.16, first_layer=0.24,
             widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.40, "first": 0.50},
-            walls=3, top=7, bottom=5, infill="gyroid",
-            speeds={"outer": 95, "inner": 175, "infill": 200, "solid": 155, "top": 80, "gap": 70},
+            walls=3, top=7, bottom=5, infill="cubic",
+            speeds={"outer": 130, "inner": 240, "infill": 275, "solid": 220, "top": 110, "gap": 100},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.40, "top": 0.35},
         ),
         process(
             "0.20mm Standard @HyperCube", n04, layer=0.20, first_layer=0.24,
             widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.42, "first": 0.50},
-            walls=3, top=5, bottom=4, infill="gyroid",
-            speeds={"outer": 105, "inner": 175, "infill": 180, "solid": 165, "top": 95, "gap": 80},
+            walls=3, top=5, bottom=4, infill="cubic",
+            speeds={"outer": 145, "inner": 225, "infill": 250, "solid": 220, "top": 125, "gap": 110},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.50, "top": 0.40},
         ),
         process(
             "0.28mm Fast @HyperCube", n04, layer=0.28, first_layer=0.28,
             widths={"outer": 0.45, "inner": 0.48, "infill": 0.48, "top": 0.42, "first": 0.50},
             walls=2, top=4, bottom=3, infill="adaptivecubic",
-            speeds={"outer": 80, "inner": 120, "infill": 150, "solid": 120, "top": 85, "gap": 80},
+            speeds={"outer": 105, "inner": 150, "infill": 180, "solid": 150, "top": 115, "gap": 100},
             a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.60, "top": 0.50},
-            max_print_accel=1500,  # Bowden PA=0.65 hits 60 mm/s E velocity at ~1470 mm/s^2 on 0.28mm
+            max_print_accel=2000,  # Bowden PA=0.65 stays under 90 mm/s E velocity at 2000 mm/s^2 on 0.28mm
         ),
         ringing_tower(n04),
         petg(FIL, a.temp, a.flow_ratio, a.flow, vendor="Patron"),
         petg(f"{FIL} (ringing test)", a.temp, a.flow_ratio, a.flow, vendor="Patron", ringing=True),
-        petg("Generic PETG HS @HyperCube", 245, 0.98, 18.0, vendor="Generic"),
+        petg("Generic PETG HS @HyperCube", 250, 0.98, 22.0, vendor="Generic"),
     ]
 
     for prof in profiles:
