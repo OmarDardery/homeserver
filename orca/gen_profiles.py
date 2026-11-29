@@ -21,12 +21,15 @@ Re-run after each calibration with the new result; nothing else needs editing:
     uv run orca/gen_profiles.py
     uv run orca/gen_profiles.py --accel 3000 --temp 245 --flow 18 --flow-ratio 0.97
 
-Writes the JSON files next to this script. Import them in OrcaSlicer with
-File > Import > Import Configs (select all of them).
+Writes the JSON files next to this script, plus one bundle with all of
+them: "HyperCube 300 V2 0.4 Volcano.orca_printer". Import that in OrcaSlicer
+with File > Import > Import Configs.
 """
 
 import argparse
 import json
+import time
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -361,6 +364,27 @@ def main():
                   f"{prof['outer_wall_acceleration']}, top {prof['top_surface_acceleration']})")
         else:
             print(f"{prof['name']}")
+
+    # One-file import: OrcaSlicer's printer config bundle (a zip with
+    # bundle_structure.json, the same layout Orca's own export writes)
+    folder = {"machine": "printer", "process": "process", "filament": "filament"}
+    lists = {"printer": [], "process": [], "filament": []}
+    bundle = HERE / f"{n04}.orca_printer"
+    with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as z:
+        for prof in profiles:
+            arc = f"{folder[prof['type']]}/{prof['name']}.json"
+            z.writestr(arc, json.dumps(prof, indent=4) + "\n")
+            lists[folder[prof["type"]]].append(arc)
+        z.writestr("bundle_structure.json", json.dumps({
+            "bundle_id": f"offline_{n04}_{int(time.time())}",
+            "bundle_type": "printer config bundle",
+            "printer_preset_name": n04,
+            "version": "",
+            "printer_config": lists["printer"],
+            "filament_config": lists["filament"],
+            "process_config": lists["process"],
+        }))
+    print(f"bundle: {bundle.name}")
 
 
 if __name__ == "__main__":

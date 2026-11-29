@@ -128,7 +128,7 @@ The 28 Nov values were measured at 225 °C, which the Volcano cannot melt fast e
 | `Ringing Tower @HyperCube` | input shaper test only (no slicer acceleration, constant 100 mm/s walls) |
 | `Patron PETG HS @HyperCube` (+ `(ringing test)`) | 240 °C, bed 75/80 °C, separate outer-wall flow limit, fan 30–80 %, slow down below 10 s layers |
 
-Speeds in the processes are already capped by the filament flow limits, so they show what the printer really does. In OrcaSlicer use **File → Import → Import Configs…** and select all the JSON files. If import is refused, copy them into `~/.config/OrcaSlicer/user/default/machine`, `process` and `filament` respectively and restart OrcaSlicer.
+Speeds in the processes are already capped by the filament flow limits, so they show what the printer really does. In OrcaSlicer use **File → Import → Import Configs…** and select `HyperCube 300 V2 0.4 Volcano.orca_printer` (all profiles in one file), or all the JSON files. If import is refused, copy them into `~/.config/OrcaSlicer/user/default/machine`, `process` and `filament` respectively and restart OrcaSlicer.
 
 The earlier profiles were tested by slicing with OrcaSlicer 2.5.2 and running the G-code through Klipper in batch mode against this configuration; the generated ones have had their keys checked against OrcaSlicer's source but not been sliced yet.
 
