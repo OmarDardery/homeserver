@@ -68,6 +68,16 @@ Routing is deliberately remotely managed: the dashboard or API changes exact hos
 
 Migration: the old AIOStreams Cloudflared container is removed when the stack starts. Delete any obsolete `/var/lib/homeserver/aiostreams/cloudflared.env` after verifying the new tunnel. Do not delete the AIOStreams data volume.
 
+## Agent VM (agy, always on)
+
+A [microvm.nix](https://github.com/microvm-nix/microvm.nix) guest named `agent` autostarts at boot and runs the Antigravity CLI (`agy`, from the [antigravity-flake](https://github.com/Hy4ri/antigravity-flake), pinned in `flake.lock`) inside a persistent tmux session. It has 4 vCPUs, 8 GB RAM, a 50 GB `/work` disk, a persistent home, passwordless sudo, rootless Podman and a developer toolchain, so the agent can install and run whatever it needs *inside the VM*.
+
+**First sign-in (Google AI Pro):** on the server run `sudo homeserver-agent`. This attaches to the VM's tmux session. `agy` shows a sign-in URL; open it in any browser, sign in with your Google account and paste the code back. The token is stored in the VM's keyring on its persistent home disk. Detach with `Ctrl-b d`; the session keeps running. `sudo homeserver-agent <command>` runs a one-off command in the VM.
+
+**Isolation:** the VM sits on a private network (10.77.0.0/24) with NAT to the internet. The firewall drops its traffic to the host, your LAN, Podman networks and private ranges. It cannot reach Cockpit, AdGuard, the printer, secrets or other devices. The host reaches the VM over SSH with a key generated in `/var/lib/homeserver/agent` (only the public half enters the VM). Code in `/work` and the sign-in survive host rebuilds; the VM restarts when its definition changes, which restarts the `agy` session.
+
+Requires hardware virtualization (KVM). Usage counts against your Google AI plan quota. Check Google's terms for unattended use of a consumer subscription. The update button needs `git` on the host PATH (installed by this module).
+
 ## Printer
 
 `nix run` deploys the HyperCube 300 V2 configuration in [klipper/](klipper) (SKR Mini E3 V3, M12 probe, sensorless X/Y: `printer.cfg` and `macros.cfg`) after the system switch, then restarts Klipper. The printer's own SAVE_CONFIG block (z_offset, meshes, PID) is kept, the previous printer.cfg is backed up next to it, and nothing is changed while a print is active or paused. Pass `-- --printer-config /path/to/dir-or-printer.cfg` to deploy a different configuration, or `-- --no-printer-config` to leave the printer untouched. Printer files and uploads are mutable under `/srv/printer_data`.

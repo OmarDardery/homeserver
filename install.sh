@@ -64,7 +64,7 @@ elif [[ -e "$secret_state/runtime.enc" && ! -s "$secret_state/age.key" && -z "$a
 fi
 install -d -m 0755 "$managed"
 touch "$managed/.homeserver-managed"
-for file in module.nix network-services.nix compose.yaml aiostreams.env.example connect.sh; do
+for file in module.nix network-services.nix agent-vm.nix compose.yaml aiostreams.env.example connect.sh; do
   install -m 0644 "$HOMESERVER_SOURCE/$file" "$managed/$file"
 done
 install -d -m 0755 "$managed/secrets/cockpit"
@@ -86,10 +86,22 @@ if [[ ! -e "$root/flake.nix" ]]; then
     url = "github:Mic92/sops-nix/$HOMESERVER_SOPS_REV";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { nixpkgs, sops-nix, ... }: {
+  inputs.microvm = {
+    url = "github:microvm-nix/microvm.nix/$HOMESERVER_MICROVM_REV";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.spectrum.follows = "nixpkgs";
+  };
+  inputs.antigravity.url = "github:Hy4ri/antigravity-flake/$HOMESERVER_ANTIGRAVITY_REV";
+  outputs = { nixpkgs, sops-nix, microvm, antigravity, ... }: {
     nixosConfigurations.homeserver = nixpkgs.lib.nixosSystem {
       system = "$(uname -m)-linux";
-      modules = [ ./configuration.nix sops-nix.nixosModules.sops ./homeserver/module.nix ];
+      modules = [
+        ./configuration.nix
+        sops-nix.nixosModules.sops
+        microvm.nixosModules.host
+        { homeserver.agent.package = antigravity.packages."$(uname -m)-linux".antigravity-cli; }
+        ./homeserver/module.nix
+      ];
     };
   };
 }
@@ -102,6 +114,22 @@ else
       -e 's/outputs = { nixpkgs, ... }:/outputs = { nixpkgs, sops-nix, ... }:/' \
       -e 's@modules = \[ ./configuration.nix ./homeserver/module.nix \];@modules = [ ./configuration.nix sops-nix.nixosModules.sops ./homeserver/module.nix ];@' "$root/flake.nix" > "$tmp"
     cp -n "$root/flake.nix" "$root/flake.nix.pre-secrets"
+    chmod 0644 "$tmp"
+    mv "$tmp" "$root/flake.nix"
+  fi
+  # Add the agent VM inputs (microvm.nix and the agy flake) to installer-generated flakes.
+  if ! grep -q "inputs.microvm" "$root/flake.nix"; then
+    tmp=$(mktemp "$root/.flake.XXXXXX")
+    sed -e '/^  outputs =/i\  inputs.microvm = { url = "github:microvm-nix/microvm.nix/'"$HOMESERVER_MICROVM_REV"'"; inputs.nixpkgs.follows = "nixpkgs"; inputs.spectrum.follows = "nixpkgs"; };' \
+      -e '/^  outputs =/i\  inputs.antigravity.url = "github:Hy4ri/antigravity-flake/'"$HOMESERVER_ANTIGRAVITY_REV"'";' \
+      -e 's/outputs = { nixpkgs, sops-nix, \.\.\. }:/outputs = { nixpkgs, sops-nix, microvm, antigravity, ... }:/' \
+      -e 's@sops-nix.nixosModules.sops ./homeserver/module.nix@sops-nix.nixosModules.sops microvm.nixosModules.host { homeserver.agent.package = antigravity.packages."'"$(uname -m)"'-linux".antigravity-cli; } ./homeserver/module.nix@' "$root/flake.nix" > "$tmp"
+    if ! grep -q "microvm.nixosModules.host" "$tmp" || ! grep -q "microvm, antigravity" "$tmp"; then
+      rm -f "$tmp"
+      echo 'Could not add the agent VM inputs to /etc/nixos/flake.nix automatically (it has been edited). Add the microvm and antigravity inputs by hand; see the README.' >&2
+      exit 1
+    fi
+    cp -n "$root/flake.nix" "$root/flake.nix.pre-agent"
     chmod 0644 "$tmp"
     mv "$tmp" "$root/flake.nix"
   fi

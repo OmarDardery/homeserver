@@ -5,12 +5,23 @@
     url = "github:Mic92/sops-nix/d5abe5e53200ad48254e8e6bd95e6cef94e66577";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, sops-nix }:
+  inputs.microvm = {
+    url = "git+https://github.com/microvm-nix/microvm.nix";
+    inputs.nixpkgs.follows = "nixpkgs";
+    # Only used for graphical cloud-hypervisor guests, which this repo does not use;
+    # following nixpkgs avoids fetching spectrum-os.org.
+    inputs.spectrum.follows = "nixpkgs";
+  };
+  inputs.antigravity.url = "git+https://github.com/Hy4ri/antigravity-flake";
+  outputs = { self, nixpkgs, sops-nix, microvm, antigravity }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAll = nixpkgs.lib.genAttrs systems;
     in {
-      nixosModules.default = { imports = [ sops-nix.nixosModules.sops ./module.nix ]; };
+      nixosModules.default = { pkgs, ... }: {
+        imports = [ sops-nix.nixosModules.sops microvm.nixosModules.host ./module.nix ];
+        homeserver.agent.package = antigravity.packages.${pkgs.stdenv.hostPlatform.system}.antigravity-cli;
+      };
       nixosConfigurations.test = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ self.nixosModules.default {
@@ -40,6 +51,8 @@
               export HOMESERVER_REV=${self.rev or self.dirtyRev or "unknown"}
               export HOMESERVER_NIXPKGS_REV=${nixpkgs.rev}
               export HOMESERVER_SOPS_REV=${sops-nix.rev}
+              export HOMESERVER_MICROVM_REV=${microvm.rev}
+              export HOMESERVER_ANTIGRAVITY_REV=${antigravity.rev}
               ${builtins.readFile ./install.sh}
             '';
           };

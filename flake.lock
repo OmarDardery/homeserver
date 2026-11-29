@@ -1,6 +1,63 @@
 {
   "nodes": {
+    "antigravity": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1795905617,
+        "narHash": "sha256-HcIHpb62DD7hi2wA9AvByKJL5YWumkbhTL902nnQMXM=",
+        "ref": "refs/heads/main",
+        "rev": "d621e1f02c09079e3b6d878f9f6af8985870174a",
+        "revCount": 179,
+        "type": "git",
+        "url": "https://github.com/Hy4ri/antigravity-flake"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/Hy4ri/antigravity-flake"
+      }
+    },
+    "microvm": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "spectrum": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795298370,
+        "narHash": "sha256-mruPu1cqOVBxPiRwrh6r1tnX1OAzMggy+rDk6YuqhK8=",
+        "ref": "refs/heads/main",
+        "rev": "430a46d03ef15f1b8b715fafa85f21847960b783",
+        "revCount": 1251,
+        "type": "git",
+        "url": "https://github.com/microvm-nix/microvm.nix"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/microvm-nix/microvm.nix"
+      }
+    },
     "nixpkgs": {
+      "locked": {
+        "lastModified": 1795761588,
+        "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
       "locked": {
         "lastModified": 1795370043,
         "narHash": "sha256-s/0jq8usZtLVOolYBwmyUmd3JsfAu7w3FU+a0dgMqSY=",
@@ -18,7 +75,9 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs",
+        "antigravity": "antigravity",
+        "microvm": "microvm",
+        "nixpkgs": "nixpkgs_2",
         "sops-nix": "sops-nix"
       }
     },
