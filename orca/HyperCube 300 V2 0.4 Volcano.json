@@ -46,7 +46,7 @@
         "2"
     ],
     "z_hop": [
-        "0.2"
+        "0"
     ],
     "z_hop_types": [
         "Spiral Lift"
@@ -56,37 +56,37 @@
     ],
     "emit_machine_limits_to_gcode": "0",
     "machine_max_acceleration_x": [
-        "2000"
+        "3500"
     ],
     "machine_max_acceleration_y": [
-        "2000"
+        "3500"
     ],
     "machine_max_acceleration_z": [
         "150"
     ],
     "machine_max_acceleration_e": [
-        "1500"
+        "2500"
     ],
     "machine_max_acceleration_extruding": [
-        "2000"
+        "3500"
     ],
     "machine_max_acceleration_retracting": [
-        "1500"
+        "2500"
     ],
     "machine_max_acceleration_travel": [
-        "2000"
+        "3500"
     ],
     "machine_max_speed_x": [
-        "300"
+        "350"
     ],
     "machine_max_speed_y": [
-        "300"
+        "350"
     ],
     "machine_max_speed_z": [
         "15"
     ],
     "machine_max_speed_e": [
-        "60"
+        "90"
     ],
     "machine_max_jerk_x": [
         "5"
