@@ -40,6 +40,7 @@ ORCA_PRESET_VERSION = "2.0.0.0"
 # plain printer name never matches and the preset is hidden in the dropdowns.
 
 START_GCODE = (
+    "SET_PRINT_STATS_INFO TOTAL_LAYER=[total_layer_count]\n"
     "START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] "
     "EXTRUDER_TEMP=[nozzle_temperature_initial_layer]\n"
     "; Add SOAK=10 for a 10 min heat soak, SMOOTH=1 for gentle motion"
@@ -76,32 +77,34 @@ def printer(nozzle, a):
         "use_relative_e_distances": "1",
         "use_firmware_retraction": "0",
 
-        # Bowden retraction (OrcaSlicer retraction test); z-hop only above
-        # the first layers, spiral lift to avoid scarring top surfaces
+        # Bowden PETG HS retraction/wipe; z-hop only above the first layers,
+        # spiral lift to avoid scarring top surfaces
         "retraction_length": [f"{a.retract:g}"],
         "retraction_speed": ["40"],
         "deretraction_speed": ["30"],
         "retraction_minimum_travel": ["1.5"],
         "retract_when_changing_layer": ["1"],
+        "retract_before_wipe": ["70%"],
         "wipe": ["1"],
+        "wipe_distance": ["2"],
         "z_hop": ["0.2"],
         "z_hop_types": ["Spiral Lift"],
         "retract_lift_above": ["0.3"],
 
         # Orca uses these for time estimates and clamps per-feature
         # accelerations to them; Klipper's max_accel is the real limit.
-        "machine_limits_usage": "time_estimate_only",
+        "emit_machine_limits_to_gcode": "0",
         "machine_max_acceleration_x": [str(a.accel)],
         "machine_max_acceleration_y": [str(a.accel)],
         "machine_max_acceleration_z": ["150"],
-        "machine_max_acceleration_e": ["5000"],
+        "machine_max_acceleration_e": ["1500"],
         "machine_max_acceleration_extruding": [str(a.accel)],
-        "machine_max_acceleration_retracting": [str(a.accel)],
+        "machine_max_acceleration_retracting": ["1500"],
         "machine_max_acceleration_travel": [str(a.accel)],
         "machine_max_speed_x": ["250"],
         "machine_max_speed_y": ["250"],
         "machine_max_speed_z": ["15"],
-        "machine_max_speed_e": ["50"],
+        "machine_max_speed_e": ["60"],
         "machine_max_jerk_x": ["5"],
         "machine_max_jerk_y": ["5"],
         "machine_max_jerk_z": ["0.4"],
@@ -114,13 +117,12 @@ def printer(nozzle, a):
         "machine_end_gcode": "END_PRINT",
         "change_filament_gcode": "M600",
         "machine_pause_gcode": "PAUSE",
-        "layer_change_gcode": "",
-        "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]",
-        "default_print_profile": "0.20mm Standard @HyperCube",
+        "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]\nG92 E0",
+        "layer_change_gcode": ";AFTER_LAYER_CHANGE\n;[layer_z]\nSET_PRINT_STATS_INFO CURRENT_LAYER={layer_num + 1}",
+        "default_print_profile": "0.16mm Quality @HyperCube",
         "default_filament_profile": [FIL],
         "bed_exclude_area": [],
         "extruder_offset": ["0x0"],
-        "silent_mode": "0",
     }
 
 
@@ -160,15 +162,25 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "initial_layer_line_width": str(w["first"]),
         "support_line_width": str(w["inner"]),
 
-        # Shells and infill
+        # Shells, precision, seams, and infill
         "wall_loops": str(walls),
         "top_shell_layers": str(top),
+        "top_shell_thickness": "1.0",
         "bottom_shell_layers": str(bottom),
+        "bottom_shell_thickness": "0.8",
         "sparse_infill_density": "15%",
         "sparse_infill_pattern": infill,
         "top_surface_pattern": "monotonicline",
         "bottom_surface_pattern": "monotonic",
+        "internal_solid_infill_pattern": "monotonic",
+        "infill_wall_overlap": "15%",
         "only_one_wall_top": "1",
+        "precise_outer_wall": "1",
+        "precise_z_height": "1",
+        "staggered_inner_seams": "1",
+        "wipe_on_loops": "1",
+        "reduce_infill_retraction": "1",
+        "small_area_infill_flow_compensation": "1",
         "wall_sequence": "inner wall/outer wall",
         "wall_generator": "arachne",
         "seam_position": "aligned",
@@ -185,11 +197,16 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "gap_infill_speed": str(s["gap"]),
         "small_perimeter_speed": "50%",
         "bridge_speed": "30",
-        "initial_layer_speed": "30",
-        "initial_layer_infill_speed": "50",
+        "bridge_flow": "0.95",
+        "thick_bridges": "0",
+        "initial_layer_speed": str(capped(25, w["first"], first_layer, fo)),
+        "initial_layer_infill_speed": str(capped(40, w["first"], first_layer, flow)),
+        "slow_down_layers": "2",
         "travel_speed": "250",                # = Klipper max_velocity
         "support_speed": str(s["solid"]),
         "support_interface_speed": "60",
+        "detect_overhang_wall": "1",
+        "overhang_reverse": "1",
         "enable_overhang_speed": "1",
         "overhang_1_4_speed": "60",
         "overhang_2_4_speed": "40",
@@ -205,7 +222,7 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "top_surface_acceleration": str(r50(acc * accel_frac["top"])),
         "bridge_acceleration": str(r50(acc * 0.5)),
         "travel_acceleration": str(acc),
-        "initial_layer_acceleration": "500",
+        "initial_layer_acceleration": str(min(acc, 500)),
         "initial_layer_travel_acceleration": str(min(acc, 1500)),
         "accel_to_decel_enable": "0",         # Klipper minimum_cruise_ratio does it
         "default_jerk": "0",                  # Klipper uses square_corner_velocity
@@ -213,8 +230,10 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         # Klipper / Mainsail
         "exclude_object": "1",
         "gcode_label_objects": "1",
+        "resolution": "0.012",
         "enable_arc_fitting": "1",
-        "skirt_loops": "0",
+        "skirt_loops": "1",
+        "skirt_distance": "3",
         "brim_type": "auto_brim",
         "brim_width": "5",
         "enable_support": "0",
@@ -273,8 +292,8 @@ def ringing_tower(printer_name):
 
 # --------------------------------------------------------------- filaments
 
-def petg(name, printer_name, a, flow, flow_outer, ringing=False):
-    t = str(a.temp)
+def petg(name, temp, flow_ratio, flow, vendor="Patron", ringing=False):
+    t = str(temp)
     bed = ["75"]
     bed0 = ["80"]
     f = {
@@ -285,27 +304,30 @@ def petg(name, printer_name, a, flow, flow_outer, ringing=False):
         "filament_settings_id": [name],
         "compatible_printers": [],
         "filament_type": ["PETG"],
-        "filament_vendor": ["Patron"],
+        "filament_vendor": [vendor],
         "filament_diameter": ["1.75"],
         "filament_density": ["1.27"],
-        "filament_flow_ratio": [f"{a.flow_ratio:g}"],
+        "filament_flow_ratio": [f"{flow_ratio:g}"],
         "filament_max_volumetric_speed": [f"{flow:g}"],
-        "filament_max_external_volumetric_speed": [f"{flow_outer:g}"],
         "nozzle_temperature": [t],
         "nozzle_temperature_initial_layer": [t],
         "nozzle_temperature_range_low": ["220"],
-        "nozzle_temperature_range_high": ["260"],
-        # Patron spec: bed 75-90 C
+        "nozzle_temperature_range_high": ["265"],
+        "temperature_vitrification": ["75"],
+        # PETG HS bed temps across every OrcaSlicer plate type
         "hot_plate_temp": bed, "hot_plate_temp_initial_layer": bed0,
         "textured_plate_temp": bed, "textured_plate_temp_initial_layer": bed0,
         "cool_plate_temp": bed, "cool_plate_temp_initial_layer": bed0,
         "eng_plate_temp": bed, "eng_plate_temp_initial_layer": bed0,
+        "supertack_plate_temp": bed, "supertack_plate_temp_initial_layer": bed0,
+        "textured_cool_plate_temp": bed, "textured_cool_plate_temp_initial_layer": bed0,
         # Cooling: fan ramps from min (layer time 30 s) to max (10 s);
         # layers faster than 10 s are slowed down (small parts, pillars)
-        "fan_min_speed": ["30"],
-        "fan_max_speed": ["80"],
+        "fan_min_speed": ["25"],
+        "fan_max_speed": ["75"],
         "overhang_fan_speed": ["100"],
         "overhang_fan_threshold": ["25%"],
+        "reduce_fan_stop_start_freq": ["1"],
         "close_fan_the_first_x_layers": ["3"],
         "full_fan_speed_layer": ["5"],
         "fan_cooling_layer_time": ["30"],
@@ -340,22 +362,37 @@ def main():
     profiles = [
         p04,
         process(
+            "0.12mm Fine @HyperCube", n04, layer=0.12, first_layer=0.20,
+            widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.40, "first": 0.48},
+            walls=4, top=9, bottom=6, infill="gyroid",
+            speeds={"outer": 55, "inner": 95, "infill": 120, "solid": 85, "top": 45, "gap": 40},
+            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.35, "top": 0.30},
+        ),
+        process(
+            "0.16mm Quality @HyperCube", n04, layer=0.16, first_layer=0.24,
+            widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.40, "first": 0.50},
+            walls=3, top=7, bottom=5, infill="gyroid",
+            speeds={"outer": 60, "inner": 110, "infill": 140, "solid": 95, "top": 50, "gap": 45},
+            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.35, "top": 0.30},
+        ),
+        process(
             "0.20mm Standard @HyperCube", n04, layer=0.20, first_layer=0.24,
-            widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.42, "first": 0.5},
+            widths={"outer": 0.42, "inner": 0.45, "infill": 0.45, "top": 0.42, "first": 0.50},
             walls=3, top=5, bottom=4, infill="gyroid",
-            speeds={"outer": 90, "inner": 160, "infill": 200, "solid": 150, "top": 80, "gap": 60},
-            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.5, "top": 0.4},
+            speeds={"outer": 75, "inner": 140, "infill": 180, "solid": 130, "top": 65, "gap": 55},
+            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.50, "top": 0.40},
         ),
         process(
             "0.28mm Fast @HyperCube", n04, layer=0.28, first_layer=0.28,
-            widths={"outer": 0.45, "inner": 0.48, "infill": 0.48, "top": 0.42, "first": 0.5},
+            widths={"outer": 0.45, "inner": 0.48, "infill": 0.48, "top": 0.42, "first": 0.50},
             walls=2, top=4, bottom=3, infill="adaptivecubic",
             speeds={"outer": 70, "inner": 120, "infill": 150, "solid": 120, "top": 70, "gap": 60},
-            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.6, "top": 0.5},
+            a=a, flow=a.flow, flow_outer=a.flow_outer, accel_frac={"outer": 0.60, "top": 0.50},
         ),
         ringing_tower(n04),
-        petg(FIL, n04, a, a.flow, a.flow_outer),
-        petg(f"{FIL} (ringing test)", n04, a, a.flow, a.flow, ringing=True),
+        petg(FIL, a.temp, a.flow_ratio, a.flow, vendor="Patron"),
+        petg(f"{FIL} (ringing test)", a.temp, a.flow_ratio, a.flow, vendor="Patron", ringing=True),
+        petg("Generic PETG HS @HyperCube", 245, 0.98, 18.0, vendor="Generic"),
     ]
 
     for prof in profiles:

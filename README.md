@@ -82,9 +82,9 @@ From a checkout, `sudo ./klipper-deploy.sh --restart` does the same.
 
 Deploys keep the printer's SAVE_CONFIG block, back up replaced files to `deploy-backups/` in the config directory (five kept), and, if Klipper reports a configuration error after the restart, restore the previous files automatically. A board communication error (for example a firmware protocol mismatch after a Klipper update) is reported, not rolled back; reflash the SKR in that case.
 
-The purge primes the nozzle, draws two solid 0.8 mm × 0.4 mm lines just in front of the printed objects (inside the adaptive mesh; front edge if objects are not labelled) and wipes without retracting, so the first layer starts with a full nozzle. Macros: `LOAD_FILAMENT` / `UNLOAD_FILAMENT` (`TEMP=`, `BOWDEN=` tube length, default 450 mm: measure yours), `M600` filament change (pause and park), firmware retraction (`G10`/`G11`, tune live with `SET_RETRACTION`), optional heat soak (`START_PRINT ... SOAK=10`), and skew correction that loads automatically once a `default` profile is saved. `[input_shaper]` is present but off until frequencies are set (`RINGING_TEST`, below). `max_accel` (1500 until input shaping is tuned) is a hard ceiling: slicer `SET_VELOCITY_LIMIT` commands are always clamped to it, so a stock slicer profile cannot shake the frame. `SMOOTH_MODE` lowers the ceiling further at runtime (also `START_PRINT ... SMOOTH=1`), `NORMAL_MODE` restores it. Corner speed is Klipper's default 5, which input shaping assumes.
+The purge primes the nozzle, draws two solid 0.8 mm × 0.4 mm lines inside the active probed bed mesh at least 8 mm clear of object Y bounds (front first, else rear, else skipped safely in favor of the slicer skirt), wipes without retracting, and restores state before `G92 E0`. `_PRINT_MESH` probes an adaptive mesh (`adaptive_margin: 12`, `speed: 150`, `mesh_pps: 2, 2`) whenever all labelled objects fit within probe reach and falls back to a full mesh otherwise. `START_PRINT` resets speed/flow overrides (`M220 S100` / `M221 S100`), clears skew before homing, meshes, heats, purges, then loads `skew_correction default` (if saved) and arms `_RINGING_SETUP` (if queued). Macros: `LOAD_FILAMENT` / `UNLOAD_FILAMENT` (`TEMP=`, `BOWDEN=` tube length, default 450 mm: measure yours), `M600` filament change (pause and park), firmware retraction (`G10`/`G11`, tune live with `SET_RETRACTION`), optional heat soak (`START_PRINT ... SOAK=10`), and `[idle_timeout]` at 1800 s. `[extruder]` sets `max_extrude_only_velocity: 60`, `max_extrude_only_accel: 1500` (preventing Klipper's ~399 mm/s² default scaling from `max_accel: 1500`), and `max_extrude_cross_section: 5`; `[fan]` sets `off_below: 0.10`. `[input_shaper]` is present but off until frequencies are set (`RINGING_TEST`, below). `max_accel` (1500 until input shaping is tuned) is a hard ceiling: both slicer `SET_VELOCITY_LIMIT` and `M204` commands are clamped to it, so a stock slicer profile cannot shake the frame. `SMOOTH_MODE` lowers the ceiling further at runtime (clamped to `min(800, max_accel)`, also `START_PRINT ... SMOOTH=1`), `NORMAL_MODE` restores it. Corner speed is Klipper's default 5, which input shaping assumes.
 
-Set the OrcaSlicer start G-code to `START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] EXTRUDER_TEMP=[nozzle_temperature_initial_layer]` and the end G-code to `END_PRINT`, and enable "Exclude objects" so START_PRINT probes an adaptive mesh over the printed area only. Still to tune: the bed screw positions for `SCREWS_TILT_CALCULATE`.
+Set the OrcaSlicer start G-code to `SET_PRINT_STATS_INFO TOTAL_LAYER=[total_layer_count]` followed by `START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] EXTRUDER_TEMP=[nozzle_temperature_initial_layer]` and the end G-code to `END_PRINT`, and enable "Exclude objects" so `_PRINT_MESH` can probe an adaptive mesh over the printed area. Still to tune: the bed screw positions for `SCREWS_TILT_CALCULATE`.
 
 ### Calibration (28 Nov 2026, Patron PETG)
 
@@ -97,7 +97,7 @@ Set the OrcaSlicer start G-code to `START_PRINT BED_TEMP=[bed_temperature_initia
 | Nozzle temperature | 225 °C (230 °C first layer) | filament profile | temperature tower |
 | Retraction | 3.5 mm at 40 mm/s | printer profile and `[firmware_retraction]` | OrcaSlicer retraction test |
 | Pressure advance | 0.65 | `printer.cfg` | OrcaSlicer PA pattern (keep it off in the filament profile) |
-| Part cooling | 40–80 %, 100 % on overhangs and bridges | filament profile | set after the first benchy |
+| Part cooling | 25–75 %, 100 % on overhangs and bridges | filament profile | tuned for PETG HS |
 
 Re-run the flow, temperature and retraction tests for a new filament.
 
@@ -109,7 +109,7 @@ The 28 Nov values were measured at 225 °C, which the Volcano cannot melt fast e
 2. Mechanics: solid base instead of the wobbly table, both CoreXY belts plucked to the same pitch, no play in the bushings, Z couplers and screws straight.
 3. Temperature tower 255 → 230 °C (`--temp`, default 240).
 4. Max volumetric speed, start 8, end 24, step 0.5. Where the surface loses gloss → `--flow-outer`; where it fails, minus 10–20 % → `--flow`.
-5. Input shaping (no accelerometer). Console `RINGING_TEST`, then print `orca/ringing_tower.stl` with process `Ringing Tower @HyperCube` and filament `Patron PETG HS @HyperCube (ringing test)`; do not rotate it. Acceleration rises 1500 + 500 every 5 mm. Next to the X and Y marks count N ripples over D mm: frequency = 100 × N / D. Put both in `[input_shaper]`, `FIRMWARE_RESTART`, then `RINGING_TEST SHAPER=mzv` and `RINGING_TEST SHAPER=ei` and keep the cleaner one (prefer MZV below about 40 Hz: EI smooths more). Below 20–25 Hz, stiffen the frame first. Set `max_accel` to the highest band that is still sharp (`--accel`).
+5. Input shaping (no accelerometer). Console `RINGING_TEST`, then print `orca/ringing_tower.stl` with process `Ringing Tower @HyperCube` and filament `Patron PETG HS @HyperCube (ringing test)` (or use the pre-sliced `orca/test_prints/ringing_tower_PETG_HS.gcode`); do not rotate it. Acceleration rises 1500 + 500 every 5 mm. Next to the X and Y marks count N ripples over D mm: frequency = 100 × N / D. Put both in `[input_shaper]`, `FIRMWARE_RESTART`, then `RINGING_TEST SHAPER=mzv` and `RINGING_TEST SHAPER=ei` and keep the cleaner one (prefer MZV below about 40 Hz: EI smooths more). Below 20–25 Hz, stiffen the frame first. Set `max_accel` to the highest band that is still sharp (`--accel`).
 6. Pressure advance: OrcaSlicer PA pattern (`printer.cfg` `pressure_advance`).
 7. Flow ratio: OrcaSlicer flow test, pass 1 and 2 (`--flow-ratio`).
 8. Retraction 1–4 mm (`--retract`, and `[firmware_retraction]`).
@@ -122,15 +122,18 @@ The 28 Nov values were measured at 225 °C, which the Volcano cannot melt fast e
 
 | Profile | Use |
 |---|---|
-| `HyperCube 300 V2 0.4 Volcano` | printer: Klipper flavour, START_PRINT/END_PRINT/M600, object labels, Bowden retraction, spiral z-hop 0.2 mm |
-| `0.20mm Standard @HyperCube` | quality: X1C-style line widths, 3 walls, gyroid, outer wall at half acceleration |
-| `0.28mm Fast @HyperCube` | functional parts |
+| `HyperCube 300 V2 0.4 Volcano` | printer: Klipper flavour, live Mainsail layer progress (`SET_PRINT_STATS_INFO`), START_PRINT/END_PRINT/M600, Bowden retraction + 70% retract-before-wipe (2 mm), spiral z-hop 0.2 mm |
+| `0.12mm Fine @HyperCube` | fine detail: 4 walls, 9 top / 6 bottom, gyroid, outer wall 55 mm/s at 35% accel |
+| `0.16mm Quality @HyperCube` | default quality tier: X1C-style widths, 3 walls, 7 top / 5 bottom, gyroid, outer wall 60 mm/s at 35% accel |
+| `0.20mm Standard @HyperCube` | everyday balance: 3 walls, 5 top / 4 bottom, gyroid, outer wall 75 mm/s at 50% accel |
+| `0.28mm Fast @HyperCube` | functional parts: 2 walls, 4 top / 3 bottom, adaptive cubic, outer wall 70 mm/s at 60% accel |
 | `Ringing Tower @HyperCube` | input shaper test only (no slicer acceleration, constant 100 mm/s walls) |
-| `Patron PETG HS @HyperCube` (+ `(ringing test)`) | 240 °C, bed 75/80 °C, separate outer-wall flow limit, fan 30–80 %, slow down below 10 s layers |
+| `Patron PETG HS @HyperCube` (+ `(ringing test)`) | 240 °C, flow 1.03, 16 mm³/s, bed 75/80 °C across all plate types, fan 25–75 % (100 % overhangs) |
+| `Generic PETG HS @HyperCube` | 245 °C, flow 0.98, 18 mm³/s, bed 75/80 °C across all plate types, fan 25–75 % (100 % overhangs) |
 
 Speeds in the processes are already capped by the filament flow limits, so they show what the printer really does. In OrcaSlicer use **File → Import → Import Configs…** and select `HyperCube 300 V2 0.4 Volcano.orca_printer` (all profiles in one file), or all the JSON files. If import is refused, copy them into `~/.config/OrcaSlicer/user/default/machine`, `process` and `filament` respectively and restart OrcaSlicer.
 
-The earlier profiles were tested by slicing with OrcaSlicer 2.5.2 and running the G-code through Klipper in batch mode against this configuration; the generated ones have had their keys checked against OrcaSlicer's source but not been sliced yet.
+All profiles have been validated and sliced with **OrcaSlicer 2.5.3** with zero warnings and zero unrecognized keys. [orca/gen_test_print.py](orca/gen_test_print.py) generates a compact 60 × 36 × 18 mm watertight quality test (`orca/test_prints/hypercube_quality_test.stl`) combining a 2.8 mm base, 20 × 20 × 10 mm block + 10 mm bore, 12 mm smooth arc cylinder, 45°/55°/65° overhang ramp, 10 mm & 12 mm bridges, and twin retraction towers. Ready-to-print test G-code lives in [orca/test_prints/](orca/test_prints): `hypercube_quality_test_0.16mm_PETG_HS.gcode` (`0.16mm Quality @HyperCube` + `Patron PETG HS @HyperCube`) and `ringing_tower_PETG_HS.gcode` (`Ringing Tower @HyperCube` + `Patron PETG HS @HyperCube (ringing test)`).
 
 
 Re-run the installation command to refresh the managed module; the host flake pins the initial Nixpkgs revision. Update that revision deliberately in `/etc/nixos/flake.nix` before rebuilding if desired. Rebuild with `sudo nixos-rebuild switch --flake path:/etc/nixos#homeserver`. Use `sudo nixos-rebuild switch --rollback` to roll back an activated generation; printer data is not rolled back. Back up `/etc/nixos` and `/srv/printer_data` separately. Do not run during an active print.
