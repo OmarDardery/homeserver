@@ -35,6 +35,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FIL = "Patron PETG HS @HyperCube"
 ORCA_PRESET_VERSION = "2.0.0.0"
+# compatible_printers stays empty (= every printer): OrcaSlicer renames presets
+# imported from a bundle to "_local/<bundle id>/<name>", so an entry holding the
+# plain printer name never matches and the preset is hidden in the dropdowns.
 
 START_GCODE = (
     "START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] "
@@ -143,7 +146,7 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "from": "User",
         "inherits": "",
         "print_settings_id": name,
-        "compatible_printers": [printer_name],
+        "compatible_printers": [],
 
         # Layers and widths (X1C pattern: thin outer/top, wider inner/infill)
         "layer_height": str(layer),
@@ -238,7 +241,7 @@ def ringing_tower(printer_name):
         "from": "User",
         "inherits": "",
         "print_settings_id": name,
-        "compatible_printers": [printer_name],
+        "compatible_printers": [],
         "layer_height": "0.2",
         "initial_layer_print_height": "0.2",
         "line_width": "0.45",
@@ -280,7 +283,7 @@ def petg(name, printer_name, a, flow, flow_outer, ringing=False):
         "from": "User",
         "inherits": "",
         "filament_settings_id": [name],
-        "compatible_printers": [printer_name],
+        "compatible_printers": [],
         "filament_type": ["PETG"],
         "filament_vendor": ["Patron"],
         "filament_diameter": ["1.75"],
@@ -379,7 +382,7 @@ def main():
             z.writestr(arc, json.dumps(prof, indent=4) + "\n")
             lists[folder[prof["type"]]].append(arc)
         z.writestr("bundle_structure.json", json.dumps({
-            "bundle_id": f"offline_hypercube300_{int(time.time())}",
+            "bundle_id": "offline_hypercube300",
             "bundle_type": "printer config bundle",
             "printer_preset_name": n04,
             "version": "",

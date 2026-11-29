@@ -4,9 +4,7 @@
     "from": "User",
     "inherits": "",
     "print_settings_id": "Ringing Tower @HyperCube",
-    "compatible_printers": [
-        "HyperCube 300 V2 0.4 Volcano"
-    ],
+    "compatible_printers": [],
     "layer_height": "0.2",
     "initial_layer_print_height": "0.2",
     "line_width": "0.45",

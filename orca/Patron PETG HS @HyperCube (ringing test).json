@@ -6,9 +6,7 @@
     "filament_settings_id": [
         "Patron PETG HS @HyperCube (ringing test)"
     ],
-    "compatible_printers": [
-        "HyperCube 300 V2 0.4 Volcano"
-    ],
+    "compatible_printers": [],
     "filament_type": [
         "PETG"
     ],
