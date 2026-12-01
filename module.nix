@@ -78,9 +78,14 @@ in {
     address = "127.0.0.1";
     port = 7125;
     allowSystemControl = false;
-    settings.authorization = {
-      trusted_clients = [ "192.168.1.0/24" "127.0.0.1" "::1" ];
-      force_logins = true;
+    settings = {
+      authorization = {
+        trusted_clients = [ "192.168.1.0/24" "127.0.0.1" "::1" ];
+        force_logins = true;
+      };
+      file_manager.enable_object_processing = true;
+      history = {};
+      octoprint_compat = {};
     };
   };
   services.mainsail = {

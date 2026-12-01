@@ -19,8 +19,12 @@
     ],
     "nozzle_type": "brass",
     "printer_variant": "0.4",
+    "extruder_type": [
+        "Bowden"
+    ],
     "use_relative_e_distances": "1",
     "use_firmware_retraction": "0",
+    "fan_speedup_time": "0.5",
     "retraction_length": [
         "3.5"
     ],
