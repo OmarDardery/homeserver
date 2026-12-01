@@ -74,8 +74,10 @@ def printer(nozzle, a):
         "nozzle_diameter": [str(nozzle)],
         "nozzle_type": "brass",
         "printer_variant": str(nozzle),
+        "extruder_type": ["Bowden"],
         "use_relative_e_distances": "1",
         "use_firmware_retraction": "0",
+        "fan_speedup_time": "0.5",
 
         # Bowden PETG HS retraction/wipe; z-hop disabled for faster travels
         # (re-enable z_hop to 0.2 if tall thin parts need clearance)
@@ -169,6 +171,7 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "top_shell_thickness": "1.0",
         "bottom_shell_layers": str(bottom),
         "bottom_shell_thickness": "0.8",
+        "ensure_vertical_shell_thickness": "ensure_moderate",
         "sparse_infill_density": "15%",
         "sparse_infill_pattern": infill,
         "top_surface_pattern": "monotonicline",
@@ -185,6 +188,13 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "wall_sequence": "inner wall/outer wall",
         "wall_generator": "arachne",
         "seam_position": "aligned",
+        # Conditional scarf seams hide Z-seams on smooth curves while keeping sharp corners crisp
+        "seam_slope_type": "external",
+        "seam_slope_conditional": "1",
+        "seam_slope_start_height": "0%",
+        "seam_slope_steps": "10",
+        "seam_slope_min_length": "10",
+        "scarf_joint_speed": "80%",
         "elefant_foot_compensation": "0.15",
         "reduce_crossing_wall": "1",          # fewer PETG strings
         "ironing_type": "no ironing",
@@ -197,7 +207,9 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "top_surface_speed": str(s["top"]),
         "gap_infill_speed": str(s["gap"]),
         "small_perimeter_speed": "50%",
+        "small_perimeter_threshold": "6.5",
         "bridge_speed": "35",
+        "internal_bridge_speed": "200%",
         "bridge_flow": "0.95",
         "thick_bridges": "0",
         "initial_layer_speed": str(capped(35, w["first"], first_layer, fo)),
@@ -229,7 +241,7 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "accel_to_decel_enable": "0",         # Klipper minimum_cruise_ratio does it
         "default_jerk": "0",                  # Klipper uses square_corner_velocity
 
-        # Klipper / Mainsail
+        # Klipper / Mainsail + clean PETG-friendly brim & tree support defaults
         "exclude_object": "1",
         "gcode_label_objects": "1",
         "resolution": "0.012",
@@ -238,9 +250,15 @@ def process(name, printer_name, layer, first_layer, widths, walls, top, bottom,
         "skirt_distance": "3",
         "brim_type": "auto_brim",
         "brim_width": "5",
+        "brim_object_gap": "0.1",
         "enable_support": "0",
         "support_type": "tree(auto)",
         "support_threshold_angle": "30",
+        "support_top_z_distance": "0.24",
+        "support_bottom_z_distance": "0.24",
+        "support_interface_top_layers": "2",
+        "support_interface_spacing": "0.2",
+        "support_object_xy_distance": "0.4",
     }
     p.update(extra or {})
     return p
@@ -294,10 +312,19 @@ def ringing_tower(printer_name):
 
 # --------------------------------------------------------------- filaments
 
+def _all_plate_temps(bed, bed0):
+    return {
+        "hot_plate_temp": bed, "hot_plate_temp_initial_layer": bed0,
+        "textured_plate_temp": bed, "textured_plate_temp_initial_layer": bed0,
+        "cool_plate_temp": bed, "cool_plate_temp_initial_layer": bed0,
+        "eng_plate_temp": bed, "eng_plate_temp_initial_layer": bed0,
+        "supertack_plate_temp": bed, "supertack_plate_temp_initial_layer": bed0,
+        "textured_cool_plate_temp": bed, "textured_cool_plate_temp_initial_layer": bed0,
+    }
+
+
 def petg(name, temp, flow_ratio, flow, vendor="Patron", ringing=False):
     t = str(temp)
-    bed = ["75"]
-    bed0 = ["80"]
     f = {
         "type": "filament",
         "name": name,
@@ -316,13 +343,7 @@ def petg(name, temp, flow_ratio, flow, vendor="Patron", ringing=False):
         "nozzle_temperature_range_low": ["220"],
         "nozzle_temperature_range_high": ["265"],
         "temperature_vitrification": ["75"],
-        # PETG HS bed temps across every OrcaSlicer plate type
-        "hot_plate_temp": bed, "hot_plate_temp_initial_layer": bed0,
-        "textured_plate_temp": bed, "textured_plate_temp_initial_layer": bed0,
-        "cool_plate_temp": bed, "cool_plate_temp_initial_layer": bed0,
-        "eng_plate_temp": bed, "eng_plate_temp_initial_layer": bed0,
-        "supertack_plate_temp": bed, "supertack_plate_temp_initial_layer": bed0,
-        "textured_cool_plate_temp": bed, "textured_cool_plate_temp_initial_layer": bed0,
+        **_all_plate_temps(["75"], ["80"]),
         # Cooling: fan ramps from min (layer time 25 s) to max (7 s);
         # layers faster than 7 s are slowed down (small parts, pillars)
         "fan_min_speed": ["25"],
@@ -346,6 +367,45 @@ def petg(name, temp, flow_ratio, flow, vendor="Patron", ringing=False):
         # The ringing tower needs constant wall speed: no layer-time slowdown
         f["slow_down_for_layer_cooling"] = ["0"]
     return f
+
+
+def pla(name, temp=215, flow_ratio=0.98, flow=22.0, vendor="Generic"):
+    t = str(temp)
+    return {
+        "type": "filament",
+        "name": name,
+        "from": "User",
+        "inherits": "",
+        "filament_settings_id": [name],
+        "compatible_printers": [],
+        "filament_type": ["PLA"],
+        "filament_vendor": [vendor],
+        "filament_diameter": ["1.75"],
+        "filament_density": ["1.24"],
+        "filament_flow_ratio": [f"{flow_ratio:g}"],
+        "filament_max_volumetric_speed": [f"{flow:g}"],
+        "nozzle_temperature": [t],
+        "nozzle_temperature_initial_layer": [t],
+        "nozzle_temperature_range_low": ["190"],
+        "nozzle_temperature_range_high": ["235"],
+        "temperature_vitrification": ["55"],
+        **_all_plate_temps(["60"], ["60"]),
+        "fan_min_speed": ["80"],
+        "fan_max_speed": ["100"],
+        "overhang_fan_speed": ["100"],
+        "overhang_fan_threshold": ["25%"],
+        "reduce_fan_stop_start_freq": ["1"],
+        "close_fan_the_first_x_layers": ["1"],
+        "full_fan_speed_layer": ["2"],
+        "fan_cooling_layer_time": ["60"],
+        "slow_down_layer_time": ["6"],
+        "slow_down_min_speed": ["20"],
+        "slow_down_for_layer_cooling": ["1"],
+        "dont_slow_down_outer_wall": ["0"],
+        "enable_pressure_advance": ["0"],
+        "filament_start_gcode": ["; filament start gcode\n"],
+        "filament_end_gcode": ["; filament end gcode\n"],
+    }
 
 
 def main():
@@ -396,6 +456,7 @@ def main():
         petg(FIL, a.temp, a.flow_ratio, a.flow, vendor="Patron"),
         petg(f"{FIL} (ringing test)", a.temp, a.flow_ratio, a.flow, vendor="Patron", ringing=True),
         petg("Generic PETG HS @HyperCube", 250, 0.98, 22.0, vendor="Generic"),
+        pla("Generic PLA @HyperCube"),
     ]
 
     for prof in profiles:
