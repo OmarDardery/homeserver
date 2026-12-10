@@ -3,24 +3,27 @@
 # Source: a directory with printer.cfg (plus any other *.cfg, e.g. macros.cfg)
 # or a single printer.cfg. Defaults to this repository's klipper/ directory.
 #
-# - Keeps the printer's own SAVE_CONFIG block (z_offset, meshes, PID).
+# - Keeps the printer's own SAVE_CONFIG block (z_offset, meshes, PID), unless --fresh:
+#   then the printer's block is dropped (kept in the backup) and the source's block is used.
 # - Backs up every file it replaces to deploy-backups/<time>/ (keeps 5).
 # - Refuses to run while a print is active or paused (exit 3).
 # - With --restart: restarts Klipper and, if it reports a configuration
 #   error, restores the backup and restarts again (exit 4).
-# Usage: homeserver-klipper-deploy [--source DIR_OR_FILE] [--dest DIR] [--restart]
+# Usage: homeserver-klipper-deploy [--source DIR_OR_FILE] [--dest DIR] [--restart] [--fresh]
 set -euo pipefail
 
 src="${HOMESERVER_SOURCE:-$(dirname "$(readlink -f "$0")")}/klipper"
 dest=/srv/printer_data/config
 restart=0
+fresh=0
 moonraker=http://127.0.0.1:7125
 while (( $# )); do
   case "$1" in
     --source) src="${2:?Provide a directory or printer.cfg}"; shift 2 ;;
     --dest) dest="${2:?Provide the Klipper config directory}"; shift 2 ;;
     --restart) restart=1; shift ;;
-    --help) echo 'Usage: homeserver-klipper-deploy [--source DIR_OR_FILE] [--dest DIR] [--restart]'; exit 0 ;;
+    --fresh) fresh=1; shift ;;
+    --help) echo 'Usage: homeserver-klipper-deploy [--source DIR_OR_FILE] [--dest DIR] [--restart] [--fresh]'; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -75,7 +78,7 @@ marker='^#\*# <-* SAVE_CONFIG -*>$'
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 sed "/$marker/,\$d" "$main" > "$staging/printer.cfg"
-if [[ -f "$dest/printer.cfg" ]] && grep -q "$marker" "$dest/printer.cfg"; then
+if (( ! fresh )) && [[ -f "$dest/printer.cfg" ]] && grep -q "$marker" "$dest/printer.cfg"; then
   sed -n "/$marker/,\$p" "$dest/printer.cfg" >> "$staging/printer.cfg"
   echo "Kept the printer's existing SAVE_CONFIG block."
 else
