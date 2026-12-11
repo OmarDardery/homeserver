@@ -14,6 +14,8 @@ class SecretTests(unittest.TestCase):
             b.STORE = p / "runtime.enc"
             b.GITHUB_TOKEN = p / "github.token"
             b.RUNTIME = p / "run"
+            b.NGINX_RUNTIME = p / "nginx"
+            b.NGINX_GROUP = "group-that-does-not-exist"
             b.OLD_ENV = p / "old.env"
             b.OLD_TOKEN = p / "old.token"
             b.OLD_ENV.write_text("AIOSTREAMS_AUTH=admin:preserved\n")
@@ -25,8 +27,23 @@ class SecretTests(unittest.TestCase):
             self.assertNotIn(b"admin:preserved", b.STORE.read_bytes())
             b.initialize()
             self.assertEqual(data, b.decrypt())
+            self.assertRegex(data["VIKUNJA_SERVICE_SECRET"], r"^[0-9a-f]{64}$")
+            data["VIKUNJA_API_TOKEN"] = "tk_example"
             b.materialize(data)
-            self.assertNotIn(b.TOKEN, (b.RUNTIME / "aiostreams.env").read_text())
+            aio = (b.RUNTIME / "aiostreams.env").read_text()
+            self.assertNotIn(b.TOKEN, aio)
+            self.assertNotIn("VIKUNJA_", aio)
+            self.assertEqual((b.RUNTIME / "vikunja.env").read_text(),
+                             f"VIKUNJA_SERVICE_SECRET={data['VIKUNJA_SERVICE_SECRET']}\n")
+            auth = b.NGINX_RUNTIME / b.MCP_AUTH
+            self.assertEqual(auth.read_text(), 'set $vikunja_mcp_auth "Bearer tk_example";\n')
+            self.assertEqual(auth.stat().st_mode & 0o777, 0o640)
+            del data["VIKUNJA_API_TOKEN"]
+            b.materialize(data)
+            self.assertFalse(auth.exists())
+            for bad in ("tk_a;b", "tk_", "abc", 'tk_x"'):
+                with self.assertRaises(b.Invalid):
+                    b.validate(dict(data, VIKUNJA_API_TOKEN=bad))
             self.assertEqual((b.RUNTIME / "token").read_text(), "example-token\n")
             del data[b.TOKEN]
             b.materialize(data)
@@ -129,6 +146,16 @@ class SecretTests(unittest.TestCase):
                 with patch.object(b, "github_api", return_value={"sha": "bad"}), self.assertRaises(b.Invalid):
                     b.update_status()
 
+    def test_apply_restarts_only_changed_scopes(self):
+        old = {"SECRET_KEY": "a" * 64, "VIKUNJA_SERVICE_SECRET": "b" * 64}
+        calls = []
+        with patch.object(b, "refresh"), patch.object(b, "run", side_effect=calls.append):
+            b.apply_changes(old, dict(old, VIKUNJA_API_TOKEN="tk_x"))
+            self.assertEqual(calls, [["systemctl", "reload-or-restart", "nginx.service"]])
+            calls.clear()
+            b.apply_changes(old, dict(old, VIKUNJA_SERVICE_SECRET="c" * 64))
+            self.assertEqual(calls, [["systemctl", "restart", "vikunja.service"]])
+
     def test_import_history_and_messages(self):
         base = {"BASE_URL": "https://x", "SECRET_KEY": "a" * 64,
                 "AIOSTREAMS_AUTH": "admin:pw", "AIOSTREAMS_AUTH_REQUIRED": "true"}
@@ -147,6 +174,10 @@ class SecretTests(unittest.TestCase):
         rows = {r["name"]: r for r in b.describe(base)}
         self.assertFalse(rows[b.TOKEN]["configured"])
         self.assertEqual(rows[b.TOKEN]["scope"], "cloudflared")
+        rows = {r["name"]: r for r in b.describe(base | {"VIKUNJA_API_TOKEN": "tk_x", "VIKUNJA_SERVICE_SECRET": "a"})}
+        self.assertEqual(rows["VIKUNJA_API_TOKEN"]["scope"], "vikunja-mcp")
+        self.assertEqual(rows["VIKUNJA_SERVICE_SECRET"]["scope"], "vikunja")
+        self.assertEqual(rows["SECRET_KEY"]["scope"], "aiostreams")
         self.assertTrue(rows["SECRET_KEY"]["required"])
         with tempfile.TemporaryDirectory() as d:
             with patch.object(b, "GITHUB_TOKEN", Path(d) / "t"):

@@ -22,7 +22,18 @@ const KNOWN = {
     [TOKEN]: { hint: "Cloudflare connector token for the homelab tunnel. Not passed to AIOStreams.",
                check: v => /^[A-Za-z0-9_+/=-]+$/.test(v) || "Enter only the tunnel token.",
                confirm: "Changing the tunnel token can briefly disconnect remote access. Prefer a local Cockpit session. Continue?" },
+    VIKUNJA_SERVICE_SECRET: { hint: "Vikunja login-session signing key. Changing it signs everyone out of Vikunja.",
+                              generate: () => hex(32) },
+    VIKUNJA_API_TOKEN: { hint: "Vikunja API token (tk_...) that the MCP endpoint uses for Claude. Create it in Vikunja → Settings → API Tokens with MCP access. Not passed to Vikunja itself.",
+                         check: v => /^tk_[A-Za-z0-9]+$/.test(v) || "Paste a Vikunja API token starting with tk_." },
 };
+const SCOPES = {
+    aiostreams: "AIOStreams", cloudflared: "Cloudflare tunnel",
+    vikunja: "Vikunja", "vikunja-mcp": "Vikunja MCP",
+};
+// Mirrors backend.scope(); the backend remains authoritative.
+const scopeOf = name => name === TOKEN ? "cloudflared" : name === "VIKUNJA_API_TOKEN" ? "vikunja-mcp"
+    : name.startsWith("VIKUNJA_") ? "vikunja" : "aiostreams";
 const SYNC = [
     [/^Synced/, "ok", "Synced"], [/^Remote differs/, "warn", "Remote differs"],
     [/^Local only/, "info", "Local only"], [/^GitHub unavailable/, "warn", "GitHub offline"],
@@ -105,7 +116,7 @@ function render() {
         const nameCell = el("td", { className: "name" }, el("code", { textContent: v.name }));
         if (v.required) nameCell.append(" ", el("span", { className: "tag", textContent: "required" }));
         const scope = el("td", {}, el("span", { className: "chip " + v.scope,
-                                                textContent: v.scope === "cloudflared" ? "Cloudflare tunnel" : "AIOStreams" }));
+                                                textContent: SCOPES[v.scope] || v.scope }));
         const actions = el("td", { className: "actions" });
         if (v.configured) {
             const reveal = button("Reveal", () => {
@@ -171,7 +182,7 @@ function updateHint() {
     const name = $("name").value.trim();
     const k = KNOWN[name];
     $("hint").textContent = k ? k.hint : name === TOKEN ? "" :
-        "Passed to AIOStreams as an environment variable. Literal values only: no spaces, quotes, $ or backslashes.";
+        `Passed to ${SCOPES[scopeOf(name)]} as an environment variable (VIKUNJA_* names go to Vikunja). Literal values only: no spaces, quotes, $ or backslashes.`;
     $("generate").hidden = !!k && !k.generate;
 }
 function checkValue(name, value) {
@@ -212,7 +223,7 @@ $("editor").onsubmit = event => {
 
 function remove(name) {
     const msg = name === TOKEN ? "Remove the tunnel token? Remote access via Cloudflare will stop."
-                               : `Delete ${name}? AIOStreams will restart.`;
+                               : `Delete ${name}? ${SCOPES[scopeOf(name)]} will restart.`;
     if (confirm(msg)) quiet(perform(async () => { await invoke("delete", { name }); await load(); }, `${name} deleted.`));
 }
 
@@ -242,7 +253,7 @@ $("filter").addEventListener("input", render);
 $("add").onclick = () => openEditor();
 $("refresh").onclick = () => quiet(perform(load, "Refreshed."));
 $("apply").onclick = () => {
-    if (confirm("Restart AIOStreams and the Cloudflare connector (if configured)?"))
+    if (confirm("Restart AIOStreams, Vikunja, the Vikunja MCP server and the Cloudflare connector (if configured)?"))
         quiet(perform(async () => { await invoke("apply"); await load(); }, "Services restarted."));
 };
 $("export").onclick = () => quiet(perform(async () => {

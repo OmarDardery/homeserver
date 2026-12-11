@@ -33,6 +33,32 @@
         }
       },
       {
+        "hostname": "tasks.dardery.work",
+        "service": "http://127.0.0.1:3456",
+        "originRequest": {
+          "access": {
+            "required": true,
+            "teamName": "dardery",
+            "audTag": [
+              "REPLACE_WITH_TASKS_ACCESS_AUD"
+            ]
+          }
+        }
+      },
+      {
+        "hostname": "mcp-tasks.dardery.work",
+        "service": "http://127.0.0.1:8091",
+        "originRequest": {
+          "access": {
+            "required": true,
+            "teamName": "dardery",
+            "audTag": [
+              "REPLACE_WITH_MCP_TASKS_ACCESS_AUD"
+            ]
+          }
+        }
+      },
+      {
         "service": "http_status:404"
       }
     ]
