@@ -1,6 +1,6 @@
 # Homeserver
 
-Native NixOS 26.05 homeserver: Cockpit, ble.sh, Klipper, Moonraker, Mainsail, AdGuard Home and Podman with Cockpit container management.
+Native NixOS 26.05 homeserver: Cockpit, ble.sh, Klipper, Moonraker, Mainsail, AdGuard Home, Vikunja (with its MCP server for Claude) and Podman with Cockpit container management.
 
 ## Install
 
@@ -29,6 +29,7 @@ After the AdGuard wizard, open **Filters → DNS rewrites → Add DNS rewrite** 
 | `http://printer.home.arpa` | Mainsail (nginx default site) |
 | `http://aio.home.arpa` | AIOStreams (nginx proxy to loopback 8080) |
 | `http://adguard.home.arpa` | AdGuard Home admin (nginx proxy to 3000) |
+| `http://tasks.home.arpa` | Vikunja (nginx proxy to loopback 3456) |
 | `https://cockpit.home.arpa:9090` | Cockpit (its own self-signed HTTPS; the exact origin is allowed) |
 
 These are LAN-only names. AIOStreams still advertises its canonical `https://aio.dardery.work` URL in addon manifests, so install addons from that address. Cockpit is not proxied because it needs HTTPS end to end. The rewrite lives in AdGuard's own settings, which the wizard owns, so it is not declared in Nix.
@@ -59,14 +60,36 @@ The existing remotely managed `homelab` tunnel is the sole connector. Cloudflare
 | 3dprinter.dardery.work | http://127.0.0.1:80 | Cloudflare Access (owner only) |
 | aio.dardery.work | http://127.0.0.1:8080 | Application authentication |
 | cockpit.dardery.work | https://127.0.0.1:9090 | Cloudflare Access (owner only) |
+| tasks.dardery.work | http://127.0.0.1:3456 | Cloudflare Access (owner only) |
+| mcp-tasks.dardery.work | http://127.0.0.1:8091 | Cloudflare Access (owner only) with Managed OAuth |
 
 Unmatched routes return 404. AdGuard remains LAN-only. Cockpit uses its local self-signed certificate; verification is disabled only for that loopback origin, and browser traffic remains HTTPS. The printer and Cockpit routes require valid Access JWTs at the connector.
 
 No tunnel token is required for installation. When ready, open **Cockpit → Tools → Secrets**, set `CLOUDFLARE_TUNNEL_TOKEN` to the Homelab connector token, and Save and apply. Alternatively run `sudo homeserver-connect` in a private terminal. Verify tunnel health in Cloudflare.
 
-Routing is deliberately remotely managed: the dashboard or API changes exact hostnames without a NixOS rebuild. [cloudflare/ingress.json](cloudflare/ingress.json) records the intended routes; it is a reference snapshot, not an automatically applied local configuration. Do not use a wildcard forwarding rule: the explicit routes preserve independent Access enforcement. A local reverse proxy would add another routing layer without benefit for these three services.
+Routing is deliberately remotely managed: the dashboard or API changes exact hostnames without a NixOS rebuild. [cloudflare/ingress.json](cloudflare/ingress.json) records the intended routes; it is a reference snapshot, not an automatically applied local configuration. Do not use a wildcard forwarding rule: the explicit routes preserve independent Access enforcement. A local reverse proxy would add another routing layer without benefit for these services.
 
 Migration: the old AIOStreams Cloudflared container is removed when the stack starts. Delete any obsolete `/var/lib/homeserver/aiostreams/cloudflared.env` after verifying the new tunnel. Do not delete the AIOStreams data volume.
+
+## Vikunja (tasks) and Claude
+
+[Vikunja](https://vikunja.io) 2.8 runs as a native NixOS service ([vikunja.nix](vikunja.nix)): SQLite and uploads in `/var/lib/vikunja`, web UI and API on loopback port 3456. Open it at `http://tasks.home.arpa` on the LAN or `https://tasks.dardery.work` through the tunnel. Sign-up is disabled; Vikunja's mobile apps cannot pass Cloudflare Access, so use them on the LAN.
+
+Vikunja has a built-in MCP server (Streamable HTTP at `/api/v2/mcp`) whose tools follow the API token's permissions. Claude connectors sign in with OAuth, which Vikunja does not offer, so Cloudflare Access does the sign-in (Managed OAuth) and a loopback-only nginx listener on port 8091 adds the Vikunja API token. That listener serves only `/api/v2/mcp`; everything else returns 404.
+
+Setup, once:
+
+1. **Session secret.** New installs generate `VIKUNJA_SERVICE_SECRET`. On an existing install, open **Cockpit → Tools → Secrets**, add `VIKUNJA_SERVICE_SECRET` and press **Generate**. Without it, every Vikunja restart signs everyone out.
+2. **Account.** Create your user (it asks for a password):
+   ```sh
+   sudo systemd-run --pty --wait --collect -p DynamicUser=yes -p User=vikunja -p StateDirectory=vikunja \
+     -p EnvironmentFile=/run/homeserver-secrets/vikunja.env /run/current-system/sw/bin/vikunja user create -u omar -e YOU@EXAMPLE.COM
+   ```
+3. **Cloudflare.** In the `homelab` tunnel add the public hostnames `tasks.dardery.work` → `http://127.0.0.1:3456` and `mcp-tasks.dardery.work` → `http://127.0.0.1:8091`, each with its own self-hosted Access application (owner-only policy) and **Protect with Access** on the route (see [cloudflare/ingress.json](cloudflare/ingress.json)). On the `mcp-tasks` application open **Advanced settings**, turn on **Managed OAuth** and allow the redirect URI `https://claude.ai/api/mcp/auth_callback` (and localhost clients if you also use Claude Code).
+4. **API token.** In Vikunja, **Settings → API Tokens → Create**: tick **MCP → access** plus the projects, tasks, labels and task comments permissions Claude may use, and pick an expiry. Save it in Cockpit Secrets as `VIKUNJA_API_TOKEN` (nginx reloads; the token is never passed to Vikunja's own environment).
+5. **Claude.** In Claude, **Settings → Connectors → Add custom connector**, URL `https://mcp-tasks.dardery.work/api/v2/mcp`, then **Connect** and sign in through Cloudflare Access. Claude on the web, desktop, mobile and Claude Duet all use the account's connectors.
+
+Back up `/var/lib/vikunja` (or `vikunja dump`) with the other state. Revoke Claude's access by deleting the API token in Vikunja or the connector in Claude.
 
 ## Printer
 
@@ -161,7 +184,7 @@ CI evaluates a test NixOS host and checks the installer app. Hardware operation 
 
 The native Cockpit Secrets plugin uses Cockpit's privileged bridge and a root-only helper, not a separate server. Values are encrypted in `/var/lib/homeserver/secrets/runtime.enc`; the machine age identity is `/var/lib/homeserver/secrets/age.key`. sops-nix installs the encrypted document under `/run/secrets`; service-specific credentials are rendered under `/run/homeserver-secrets` (root only). Do not commit either the age identity or plaintext. Back up the encrypted document and identity securely and separately. Host root, privileged Cockpit users, and rootful Podman administrators can access plaintext; this is not protection from a compromised root account.
 
-Set, reveal, copy, edit or delete variables in Cockpit. The page shows each variable's service, a GitHub sync badge and recent encrypted commits (commit messages name changed variables, never values). **Generate** creates valid random values for `SECRET_KEY` and `AIOSTREAMS_AUTH`. **Import .env** saves several variables in one commit and one restart. **Download encrypted backup** saves the ciphertext `runtime.enc`; it is useless without the separately backed-up age key. Copied values are cleared from the clipboard after 15 seconds where the browser allows it. New variables are scoped to AIOStreams except the Cloudflare token. Required AIOStreams variables cannot be removed, and authentication cannot be disabled. Values are restricted to literal dotenv-safe characters; complex values need a future escaping implementation. Changing SECRET_KEY can invalidate encrypted addon settings. Use a local Cockpit session when changing the tunnel token. Reveal values expire after 15 seconds. Saving applies only the affected service; Retry apply restarts both. If apply fails, the desired encrypted value is retained and can be retried. AIOStreams recreates its container without deleting the persistent volume.
+Set, reveal, copy, edit or delete variables in Cockpit. The page shows each variable's service, a GitHub sync badge and recent encrypted commits (commit messages name changed variables, never values). **Generate** creates valid random values for `SECRET_KEY`, `AIOSTREAMS_AUTH` and `VIKUNJA_SERVICE_SECRET`. **Import .env** saves several variables in one commit and one restart. **Download encrypted backup** saves the ciphertext `runtime.enc`; it is useless without the separately backed-up age key. Copied values are cleared from the clipboard after 15 seconds where the browser allows it. Variables are routed by name: the Cloudflare token to the tunnel, `VIKUNJA_API_TOKEN` to the MCP proxy (nginx), other `VIKUNJA_*` names to Vikunja, and everything else to AIOStreams. Required AIOStreams variables cannot be removed, and authentication cannot be disabled. Values are restricted to literal dotenv-safe characters; complex values need a future escaping implementation. Changing SECRET_KEY can invalidate encrypted addon settings. Use a local Cockpit session when changing the tunnel token. Reveal values expire after 15 seconds. Saving applies only the affected service; Retry apply restarts them all. If apply fails, the desired encrypted value is retained and can be retried. AIOStreams recreates its container without deleting the persistent volume.
 
 During initial upgrade, existing plain env/token files are imported and removed after encrypted decryption and runtime materialization. Back up before upgrading; a legacy file with unsupported formatting fails closed. If reverting to a pre-secrets generation, restore protected legacy files from backup before starting services. No remote secrets provider is required. No automatic cloud key provisioning occurs.
 

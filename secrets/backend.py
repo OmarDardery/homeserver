@@ -1,6 +1,7 @@
 """Root-only local secret manager. Values enter via stdin, never argv."""
 import base64
 import fcntl
+import grp
 import json
 import os
 from pathlib import Path
@@ -29,6 +30,19 @@ OLD_TOKEN = Path("/var/lib/homeserver/cloudflared/token")
 RESERVED = {"GITHUB_TOKEN", "HOMESERVER_GITHUB_TOKEN"}
 REQUIRED = {"BASE_URL", "SECRET_KEY", "AIOSTREAMS_AUTH", "AIOSTREAMS_AUTH_REQUIRED"}
 TOKEN = "CLOUDFLARE_TUNNEL_TOKEN"
+# Variables are routed to services by name. VIKUNJA_API_TOKEN is the token the
+# MCP proxy (nginx) adds for Claude; other VIKUNJA_* variables configure Vikunja.
+MCP_TOKEN = "VIKUNJA_API_TOKEN"
+# scope -> systemctl command applied when that scope's variables change
+SCOPES = {
+    "aiostreams": ["restart", "aiostreams-stack.service"],
+    "vikunja": ["restart", "vikunja.service"],
+    "vikunja-mcp": ["reload-or-restart", "nginx.service"],
+}
+# nginx runs unprivileged, so its include lives outside the root-only RUNTIME.
+NGINX_RUNTIME = Path("/run/homeserver-nginx")
+NGINX_GROUP = "nginx"
+MCP_AUTH = "vikunja-mcp-auth.conf"
 NAME = re.compile(r"[A-Z_][A-Z0-9_]{0,127}")
 # Deliberately accept only unambiguous, literal dotenv values.
 VALUE = re.compile(r"[A-Za-z0-9_:/@.%+=,!?~&*;()\[\]{}-]{1,16384}")
@@ -78,6 +92,8 @@ def validate(data):
         raise Invalid("AIOSTREAMS_AUTH must be username:password.")
     if not re.fullmatch(r"[0-9a-fA-F]{64}", data["SECRET_KEY"]):
         raise Invalid("SECRET_KEY must be 64 hexadecimal characters.")
+    if MCP_TOKEN in data and not re.fullmatch(r"tk_[A-Za-z0-9]{1,256}", data[MCP_TOKEN]):
+        raise Invalid("VIKUNJA_API_TOKEN must be a Vikunja API token starting with tk_.")
     if TOKEN in data and not re.fullmatch(r"[A-Za-z0-9_+/=-]+", data[TOKEN]):
         raise Invalid("Enter only the Cloudflare tunnel token.")
     return data
@@ -112,7 +128,8 @@ def initialize():
         atomic(KEY, run(["age-keygen"]))
     data = {"BASE_URL": "https://aio.dardery.work", "SECRET_KEY": secrets.token_hex(32),
             "AIOSTREAMS_AUTH": "admin:" + secrets.token_hex(24),
-            "AIOSTREAMS_AUTH_REQUIRED": "true"}
+            "AIOSTREAMS_AUTH_REQUIRED": "true",
+            "VIKUNJA_SERVICE_SECRET": secrets.token_hex(32)}
     if OLD_ENV.exists():
         for line in OLD_ENV.read_text().splitlines():
             if not line.strip() or line.lstrip().startswith("#"):
@@ -326,11 +343,47 @@ def update_status():
             "deployed": deployed[:7], "latest": latest[:7], "commits": commits}
 
 
+def scope(name):
+    if name == TOKEN:
+        return "cloudflared"
+    if name == MCP_TOKEN:
+        return "vikunja-mcp"
+    if name.startswith("VIKUNJA_"):
+        return "vikunja"
+    return "aiostreams"
+
+
+def scoped(data, name):
+    return {k: v for k, v in data.items() if scope(k) == name}
+
+
+def write_mcp_auth(token):
+    auth = NGINX_RUNTIME / MCP_AUTH
+    if token is None:
+        auth.unlink(missing_ok=True)
+        return
+    try:
+        gid = grp.getgrnam(NGINX_GROUP).gr_gid
+    except KeyError:
+        gid = None
+    NGINX_RUNTIME.mkdir(mode=0o750, parents=True, exist_ok=True)
+    if gid is not None:
+        os.chown(NGINX_RUNTIME, 0, gid)
+        os.chmod(NGINX_RUNTIME, 0o750)
+    # validate() restricts the token to tk_ + alphanumerics, so it is safe here.
+    atomic(auth, f'set $vikunja_mcp_auth "Bearer {token}";\n'.encode())
+    if gid is not None:
+        os.chown(auth, 0, gid)
+    os.chmod(auth, 0o640)
+
+
 def materialize(data):
     validate(data)
     RUNTIME.mkdir(mode=0o700, parents=True, exist_ok=True)
-    atomic(RUNTIME / "aiostreams.env", "".join(
-        f"{k}={v}\n" for k, v in sorted(data.items()) if k != TOKEN).encode())
+    for name in ("aiostreams", "vikunja"):
+        atomic(RUNTIME / f"{name}.env", "".join(
+            f"{k}={v}\n" for k, v in sorted(scoped(data, name).items())).encode())
+    write_mcp_auth(data.get(MCP_TOKEN))
     token = RUNTIME / "token"
     if TOKEN in data:
         atomic(token, (data[TOKEN] + "\n").encode())
@@ -397,18 +450,17 @@ def parse_import(text, data):
 
 def describe(data):
     return [{"name": n, "configured": n in data, "required": n in REQUIRED,
-             "scope": "cloudflared" if n == TOKEN else "aiostreams"}
+             "scope": scope(n)}
             for n in sorted(set(data) | {TOKEN})]
 
 
 def apply_changes(old, data):
-    aio_changed = {k:v for k,v in old.items() if k != TOKEN} != {
-        k:v for k,v in data.items() if k != TOKEN}
     token_changed = old.get(TOKEN) != data.get(TOKEN)
     try:
         refresh()
-        if aio_changed:
-            run(["systemctl", "restart", "aiostreams-stack.service"])
+        for name, command in SCOPES.items():
+            if scoped(old, name) != scoped(data, name):
+                run(["systemctl", *command])
         if token_changed:
             run(["systemctl", "restart" if TOKEN in data else "stop", "cloudflared.service"])
     except Invalid:
@@ -475,7 +527,8 @@ def main():
             update(data, validate(changed))
         elif action == "apply":
             refresh()
-            run(["systemctl", "restart", "aiostreams-stack.service"])
+            for command in SCOPES.values():
+                run(["systemctl", *command])
             run(["systemctl", "restart" if TOKEN in data else "stop", "cloudflared.service"])
         else:
             raise Invalid("Unknown action.")
