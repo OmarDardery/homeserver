@@ -64,8 +64,12 @@ elif [[ -e "$secret_state/runtime.enc" && ! -s "$secret_state/age.key" && -z "$a
 fi
 install -d -m 0755 "$managed"
 touch "$managed/.homeserver-managed"
-for file in module.nix network-services.nix compose.yaml aiostreams.env.example connect.sh; do
+for file in module.nix network-services.nix claude.nix compose.yaml aiostreams.env.example connect.sh; do
   install -m 0644 "$HOMESERVER_SOURCE/$file" "$managed/$file"
+done
+install -d -m 0755 "$managed/claude"
+for file in Dockerfile compose.yaml entrypoint.sh; do
+  install -m 0644 "$HOMESERVER_SOURCE/claude/$file" "$managed/claude/$file"
 done
 install -d -m 0755 "$managed/secrets/cockpit"
 for file in default.nix backend.py update.sh; do
