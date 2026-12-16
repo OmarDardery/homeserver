@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
       - run: bash -n install.sh && bash -n connect.sh && bash -n klipper-deploy.sh && bash -n secrets/update.sh
+      - run: sh -n claude/entrypoint.sh && docker compose -f claude/compose.yaml config --quiet
       - run: python3 -m json.tool cloudflare/ingress.json > /dev/null
       - run: python3 -m json.tool secrets/cockpit/manifest.json > /dev/null && python3 -m py_compile secrets/backend.py && node --check secrets/cockpit/index.js
       - run: nix shell nixpkgs#sops nixpkgs#age nixpkgs#python3 -c python3 secrets/test_backend.py
