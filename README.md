@@ -170,6 +170,10 @@ Re-run the installation command to refresh the managed module; the host flake pi
 
 The repository is private, so the update reuses the fine-grained token saved under GitHub sync for this fetch (Contents: read and write also covers the download); without it, root's `access-tokens` in nix.conf is used. The service is never restarted by the switch it triggers, and the Cockpit page resumes the log after Cockpit reconnects. **Push to GitHub** replaces the encrypted file on GitHub with this server's ciphertext; values and the age key never leave the server. The button exists after one manual install of this version.
 
+## TV screen (planned)
+
+Design for turning the laptop screen into a TV-style status screen on Umbriel and Noctalia, using the separate [Oberon](https://github.com/OmarDardery/oberon) launcher and phone remote: [docs/tv-screen.md](docs/tv-screen.md). Not built yet.
+
 ## Checks
 
 CI evaluates a test NixOS host and checks the installer app. Hardware operation requires on-device verification.
