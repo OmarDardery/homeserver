@@ -172,7 +172,7 @@ The repository is private, so the update reuses the fine-grained token saved und
 
 ## TV screen (planned)
 
-Design for turning the laptop screen into a TV-style home screen on Umbriel and Noctalia, with a phone remote. The launcher and remote are planned as a separate, general-purpose component (`umbriel-remote`) that this repository only configures: [docs/tv-screen.md](docs/tv-screen.md). Not built yet.
+Design for turning the laptop screen into a TV-style status screen on Umbriel and Noctalia, using the separate [Oberon](https://github.com/OmarDardery/oberon) launcher and phone remote: [docs/tv-screen.md](docs/tv-screen.md). Not built yet.
 
 ## Checks
 
