@@ -64,7 +64,7 @@ elif [[ -e "$secret_state/runtime.enc" && ! -s "$secret_state/age.key" && -z "$a
 fi
 install -d -m 0755 "$managed"
 touch "$managed/.homeserver-managed"
-for file in module.nix network-services.nix claude.nix compose.yaml aiostreams.env.example connect.sh; do
+for file in module.nix network-services.nix claude.nix tv.nix compose.yaml aiostreams.env.example connect.sh; do
   install -m 0644 "$HOMESERVER_SOURCE/$file" "$managed/$file"
 done
 install -d -m 0755 "$managed/claude"
@@ -90,10 +90,11 @@ if [[ ! -e "$root/flake.nix" ]]; then
     url = "github:Mic92/sops-nix/$HOMESERVER_SOPS_REV";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { nixpkgs, sops-nix, ... }: {
+  inputs.oberon.url = "github:OmarDardery/oberon/$HOMESERVER_OBERON_REV";
+  outputs = { nixpkgs, sops-nix, oberon, ... }: {
     nixosConfigurations.homeserver = nixpkgs.lib.nixosSystem {
       system = "$(uname -m)-linux";
-      modules = [ ./configuration.nix sops-nix.nixosModules.sops ./homeserver/module.nix ];
+      modules = [ ./configuration.nix sops-nix.nixosModules.sops oberon.nixosModules.default ./homeserver/module.nix ];
     };
   };
 }
@@ -109,6 +110,25 @@ else
     chmod 0644 "$tmp"
     mv "$tmp" "$root/flake.nix"
   fi
+  # Add Oberon (the TV screen, tv.nix) to older installer-generated flakes, and
+  # move its pin to the revision this homeserver version was tested with.
+  oberon_url="github:OmarDardery/oberon/$HOMESERVER_OBERON_REV"
+  tmp=$(mktemp "$root/.flake.XXXXXX")
+  if ! grep -q "inputs.oberon" "$root/flake.nix"; then
+    sed -e '/^  outputs =/i\  inputs.oberon.url = "'"$oberon_url"'";' \
+      -e 's/outputs = { nixpkgs, sops-nix, ... }:/outputs = { nixpkgs, sops-nix, oberon, ... }:/' \
+      -e 's@sops-nix.nixosModules.sops ./homeserver/module.nix \]@sops-nix.nixosModules.sops oberon.nixosModules.default ./homeserver/module.nix ]@' "$root/flake.nix" > "$tmp"
+    cp -n "$root/flake.nix" "$root/flake.nix.pre-oberon"
+  else
+    sed -e 's@^  inputs.oberon.url = .*@  inputs.oberon.url = "'"$oberon_url"'";@' "$root/flake.nix" > "$tmp"
+  fi
+  if ! grep -q 'oberon, \.\.\. }:' "$tmp" || ! grep -q 'oberon.nixosModules.default' "$tmp" || ! grep -qF "$oberon_url" "$tmp"; then
+    rm -f "$tmp"
+    echo "Could not add Oberon to $root/flake.nix. Add the oberon input and oberon.nixosModules.default by hand (see README, TV screen)." >&2
+    exit 1
+  fi
+  chmod 0644 "$tmp"
+  mv "$tmp" "$root/flake.nix"
 fi
 nix --extra-experimental-features 'nix-command flakes' build --no-link "path:$root#nixosConfigurations.homeserver.config.system.build.toplevel"
 if [[ -n "$age_key_source" || -f "$remote_cipher" ]]; then
@@ -138,6 +158,7 @@ fi
 echo 'Cockpit: https://192.168.1.240:9090 | Mainsail: http://192.168.1.240'
 echo 'Printer config: /srv/printer_data/config/printer.cfg'
 echo 'AdGuard Home: http://192.168.1.240:3000 | DNS: port 53'
+echo 'TV screen remote (Oberon): http://192.168.1.240:8095'
 echo 'AIOStreams: initialized automatically; credentials in Cockpit → Secrets'
 echo 'GitHub secrets: optional; connect GitHub in Cockpit → Secrets.'
 echo 'Cloudflare: optional; add CLOUDFLARE_TUNNEL_TOKEN in Cockpit → Secrets.'

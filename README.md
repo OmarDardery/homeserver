@@ -30,6 +30,7 @@ After the AdGuard wizard, open **Filters → DNS rewrites → Add DNS rewrite** 
 | `http://aio.home.arpa` | AIOStreams (nginx proxy to loopback 8080) |
 | `http://adguard.home.arpa` | AdGuard Home admin (nginx proxy to 3000) |
 | `https://cockpit.home.arpa:9090` | Cockpit (its own self-signed HTTPS; the exact origin is allowed) |
+| `http://tv.home.arpa:8095` | Oberon phone remote for the TV screen (see TV screen below) |
 
 These are LAN-only names. AIOStreams still advertises its canonical `https://aio.dardery.work` URL in addon manifests, so install addons from that address. Cockpit is not proxied because it needs HTTPS end to end. The rewrite lives in AdGuard's own settings, which the wizard owns, so it is not declared in Nix.
 
@@ -169,6 +170,17 @@ Re-run the installation command to refresh the managed module; the host flake pi
 4. checks that Klipper, Moonraker, nginx and Cockpit are running, and fails visibly if not.
 
 The repository is private, so the update reuses the fine-grained token saved under GitHub sync for this fetch (Contents: read and write also covers the download); without it, root's `access-tokens` in nix.conf is used. The service is never restarted by the switch it triggers, and the Cockpit page resumes the log after Cockpit reconnects. **Push to GitHub** replaces the encrypted file on GitHub with this server's ciphertext; values and the age key never leave the server. The button exists after one manual install of this version.
+
+## TV screen (Oberon)
+
+The laptop's own screen is a TV-style home screen: [Oberon](https://github.com/OmarDardery/oberon) on the Umbriel compositor, configured in [tv.nix](tv.nix). At boot the `tv` user logs straight into the Oberon session (greetd), so the panel shows tiles instead of the text console.
+
+- **Tiles:** Printer (Mainsail), AdGuard, Cockpit, System (btop in a terminal). Websites added from the remote become tiles too.
+- **Phone remote:** `http://192.168.1.240:8095` or `http://tv.home.arpa:8095`, on the LAN over plain HTTP. Tap **Show code on TV** and type the 6-digit code shown on the screen.
+- **Idle:** screensaver after 5 minutes, screen off after 30. While Klipper prints or is paused, `homeserver-print-hold` keeps the screen on, and an open Printer tile stays up instead of the screensaver.
+- **Off switch:** `programs.oberon.enable = false;` in `/etc/nixos/configuration.nix` brings back the text console.
+
+Oberon comes from the flake input `oberon` (pinned in [flake.lock](flake.lock)), and the installer adds it to the host flake in `/etc/nixos/flake.nix`. It is fetched without a token, so the Oberon repository must be public. For now the input follows Oberon's `app` branch (its PR #2); switch it to the default branch once that merges.
 
 ## Checks
 

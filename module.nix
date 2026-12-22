@@ -1,7 +1,7 @@
 { pkgs, lib, ... }:
 let data = "/srv/printer_data";
 in {
-  imports = [ ./network-services.nix ./claude.nix ./secrets ];
+  imports = [ ./network-services.nix ./claude.nix ./secrets ./tv.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   time.timeZone = lib.mkDefault "Africa/Cairo";
   security.polkit.enable = true;
@@ -22,6 +22,8 @@ in {
     [ "sleep" "suspend" "hibernate" "hybrid-sleep" "suspend-then-hibernate" ]
     (_: { enable = false; });
   # Blank the built-in display after 5 idle minutes to save power and the panel.
+  # This only covers the text console; while the Oberon TV session (tv.nix)
+  # owns the screen, Oberon's own screensaver and screen-off timers apply.
   boot.kernelParams = [ "consoleblank=300" ];
   # Stable serial alias for the SKR Mini E3 V3.0 running Klipper.
   services.udev.extraRules = ''

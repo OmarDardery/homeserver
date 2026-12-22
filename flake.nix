@@ -5,12 +5,16 @@
     url = "github:Mic92/sops-nix/d5abe5e53200ad48254e8e6bd95e6cef94e66577";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, sops-nix }:
+  # TV home screen and phone remote on the laptop screen (tv.nix). Brings its
+  # own pinned Umbriel release; don't make it follow this nixpkgs.
+  # Testing branch: switch to the default branch once Oberon's PR #2 merges.
+  inputs.oberon.url = "github:OmarDardery/oberon/app";
+  outputs = { self, nixpkgs, sops-nix, oberon }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAll = nixpkgs.lib.genAttrs systems;
     in {
-      nixosModules.default = { imports = [ sops-nix.nixosModules.sops ./module.nix ]; };
+      nixosModules.default = { imports = [ sops-nix.nixosModules.sops oberon.nixosModules.default ./module.nix ]; };
       nixosConfigurations.test = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ self.nixosModules.default {
@@ -40,6 +44,7 @@
               export HOMESERVER_REV=${self.rev or self.dirtyRev or "unknown"}
               export HOMESERVER_NIXPKGS_REV=${nixpkgs.rev}
               export HOMESERVER_SOPS_REV=${sops-nix.rev}
+              export HOMESERVER_OBERON_REV=${oberon.rev}
               ${builtins.readFile ./install.sh}
             '';
           };
