@@ -177,6 +177,7 @@ The laptop's own screen is a TV-style home screen: [Oberon](https://github.com/O
 
 - **Tiles:** Printer (Mainsail), AdGuard, Cockpit, System (btop in a terminal). Websites added from the remote become tiles too.
 - **Phone remote:** `http://192.168.1.240:8095` or `http://tv.home.arpa:8095`, on the LAN over plain HTTP. Tap **Show code on TV** and type the 6-digit code shown on the screen.
+- **Style:** Noctalia's colours by default. Change it in the remote's Settings › Style or with the TV's Style button. To set it here instead, use `programs.oberon.style` in `/etc/nixos/configuration.nix`: `noctalia`, `claude`, `vercel`, `dardery` or `wallpaper` (see Oberon's README).
 - **Idle:** screensaver after 5 minutes, screen off after 30. While Klipper prints or is paused, `homeserver-print-hold` keeps the screen on, and it goes off once the print is done. An open Printer tile stays up instead of the screensaver. The power button on the remote works at any time.
 - **Off switch:** `programs.oberon.enable = false;` in `/etc/nixos/configuration.nix` brings back the text console. Use this, not only `nixos-rebuild switch --rollback`: a rollback leaves `/etc/nixos` as it is, so the next rebuild brings the TV back.
 - **After an update** that changes the TV, reboot or `sudo systemctl restart greetd`; a rebuild doesn't interrupt a running session.
