@@ -177,14 +177,16 @@ The laptop's own screen is a TV-style home screen: [Oberon](https://github.com/O
 
 - **Tiles:** Printer (Mainsail), AdGuard, Cockpit, System (btop in a terminal). Websites added from the remote become tiles too.
 - **Phone remote:** `http://192.168.1.240:8095` or `http://tv.home.arpa:8095`, on the LAN over plain HTTP. Tap **Show code on TV** and type the 6-digit code shown on the screen.
-- **Idle:** screensaver after 5 minutes, screen off after 30. While Klipper prints or is paused, `homeserver-print-hold` keeps the screen on, and an open Printer tile stays up instead of the screensaver.
-- **Off switch:** `programs.oberon.enable = false;` in `/etc/nixos/configuration.nix` brings back the text console.
+- **Idle:** screensaver after 5 minutes, screen off after 30. While Klipper prints or is paused, `homeserver-print-hold` keeps the screen on, and it goes off once the print is done. An open Printer tile stays up instead of the screensaver. The power button on the remote works at any time.
+- **Off switch:** `programs.oberon.enable = false;` in `/etc/nixos/configuration.nix` brings back the text console. Use this, not only `nixos-rebuild switch --rollback`: a rollback leaves `/etc/nixos` as it is, so the next rebuild brings the TV back.
+- **After an update** that changes the TV, reboot or `sudo systemctl restart greetd`; a rebuild doesn't interrupt a running session.
+- **Logs:** `sudo journalctl _UID=$(id -u tv) -b`. What a tile's program prints has the tile's ID in front.
 
 Oberon comes from the flake input `oberon` (pinned in [flake.lock](flake.lock)), and the installer adds it to the host flake in `/etc/nixos/flake.nix`. It is fetched without a token, so the Oberon repository must be public. For now the input follows Oberon's `app` branch (its PR #2); switch it to the default branch once that merges.
 
 ## Checks
 
-CI evaluates a test NixOS host and checks the installer app. Hardware operation requires on-device verification.
+CI evaluates a test NixOS host, checks the installer app, and boots the TV screen in a virtual machine ([tv-test.nix](tv-test.nix)): login, home screen, every tile, the print-aware screen and recovery from a compositor crash. Hardware operation requires on-device verification.
 
 ## Secrets (SOPS + age + sops-nix)
 

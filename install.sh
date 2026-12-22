@@ -62,6 +62,21 @@ if [[ -f "$remote_cipher" && ! -e "$secret_state/runtime.enc" ]]; then
 elif [[ -e "$secret_state/runtime.enc" && ! -s "$secret_state/age.key" && -z "$age_key_source" ]]; then
   echo 'Existing encrypted secrets require the original age identity.' >&2; exit 1
 fi
+# Until the new system has built, a failure (a download, an evaluation error)
+# puts /etc/nixos back as it was, so the next rebuild doesn't trip over it.
+backup=$(mktemp -d)
+for item in flake.nix flake.lock homeserver; do
+  [[ ! -e "$root/$item" ]] || cp -a "$root/$item" "$backup/$item"
+done
+restore() {
+  for item in flake.nix flake.lock homeserver; do
+    rm -rf "${root:?}/$item"
+    [[ ! -e "$backup/$item" ]] || cp -a "$backup/$item" "$root/$item"
+  done
+  rm -rf "$backup"
+  echo "The new system did not build; $root is back to what it was." >&2
+}
+trap restore EXIT
 install -d -m 0755 "$managed"
 touch "$managed/.homeserver-managed"
 for file in module.nix network-services.nix claude.nix tv.nix compose.yaml aiostreams.env.example connect.sh; do
@@ -131,6 +146,8 @@ else
   mv "$tmp" "$root/flake.nix"
 fi
 nix --extra-experimental-features 'nix-command flakes' build --no-link "path:$root#nixosConfigurations.homeserver.config.system.build.toplevel"
+trap - EXIT
+rm -rf "$backup"
 if [[ -n "$age_key_source" || -f "$remote_cipher" ]]; then
   install -d -m 0700 "$secret_state"
   if [[ -n "$age_key_source" && ! -e "$secret_state/age.key" ]]; then

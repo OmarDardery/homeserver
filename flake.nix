@@ -23,6 +23,11 @@
           boot.loader.grub.device = "/dev/vda";
         } ];
       };
+      # The TV screen, booted in a virtual machine.
+      checks.x86_64-linux.tv = import ./tv-test.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        oberonModule = oberon.nixosModules.default;
+      };
       packages = forAll (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};

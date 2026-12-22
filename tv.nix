@@ -33,6 +33,8 @@ in {
     port = 8095;
     openFirewall = true;
     allowedHosts = [ "tv.home.arpa" ];
+    # The address the TV shows for the phone (fixed in module.nix).
+    publicURL = "http://192.168.1.240:8095";
     # output = "eDP-1"; # empty: the focused screen, i.e. the laptop panel
     apps = {
       printer = {
@@ -60,6 +62,7 @@ in {
         icon = "cpu";
         order = 4;
         command = [ "foot" "--app-id" "oberon.system" "btop" ];
+        backKey = "@home"; # btop would open its own menu on Escape
       };
     };
   };
@@ -70,12 +73,18 @@ in {
   # The System tile's terminal and monitor.
   environment.systemPackages = lib.mkIf oberon.enable [ pkgs.foot pkgs.btop ];
 
+  # The TV's browsers shouldn't crowd out the printer: above this much memory
+  # (of 16 GB) the kernel reclaims from the TV first.
+  systemd.user.services.oberon.serviceConfig = lib.mkIf oberon.enable { MemoryHigh = "6G"; };
+
   # Print-aware screen: only in the Oberon session, as the TV user.
   systemd.user.services.homeserver-print-hold = lib.mkIf oberon.enable {
     description = "Keep the TV screen on while the printer prints";
     wantedBy = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
-    after = [ "oberon.service" ];
+    # The target has to be named here: oberon.service starts after it, so
+    # without this systemd sees a circle and drops this service.
+    after = [ "graphical-session.target" "oberon.service" ];
     unitConfig.ConditionEnvironment = "OBERON_SESSION=1";
     serviceConfig = {
       ExecStart = lib.getExe printHold;
