@@ -48,11 +48,11 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1797898164,
-        "narHash": "sha256-nHu2EapybWHfCNXT69hXoTDIaq5E9eWhXYiAYo8vY3I=",
+        "lastModified": 1797906321,
+        "narHash": "sha256-+5JE2RFGECIfSBPVxSLRnf4X8Ht6+3/Bep/nLSNsq1A=",
         "owner": "OmarDardery",
         "repo": "oberon",
-        "rev": "f859b0c76c7388cc523c2e537a171f1e3f8fde80",
+        "rev": "23d522ca24999c69520206c797cbcef6837e41c9",
         "type": "github"
       },
       "original": {
