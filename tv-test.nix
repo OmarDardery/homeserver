@@ -67,6 +67,14 @@ pkgs.testers.runNixOSTest {
     server.sleep(5)
     server.screenshot("home")
 
+    with subtest("Get apps is on, for the system install.sh builds"):
+        server.wait_for_unit("oberon-store.service")
+        server.succeed("systemctl show -P ExecStart oberon-store | grep -- '--configuration homeserver'")
+        server.succeed(tv("oberon store status"), timeout=120)
+        server.fail("systemctl is-enabled oberon-store-update.timer")
+        failed = server.succeed("systemctl --failed --plain --no-legend").strip()
+        assert not failed, failed
+
     with subtest("Every tile opens"):
         for app in ["printer", "adguard", "cockpit", "system"]:
             server.succeed(tv(f"oberon open {app}"), timeout=120)
