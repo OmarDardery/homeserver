@@ -26,6 +26,15 @@ in {
     # Override with `programs.oberon.enable = false;` in configuration.nix to
     # go back to the plain text console.
     enable = lib.mkDefault true;
+    # "Get apps" on the TV and the phone. Installed apps go into a profile of
+    # their own; the server's versions still only move with this repository.
+    # Set the PIN once with `sudo oberon store set-pin`.
+    store = {
+      enable = lib.mkDefault true;
+      # The name install.sh gives the system in /etc/nixos/flake.nix; Oberon
+      # would otherwise take the host name. autoUpdate stays off.
+      configuration = lib.mkDefault "homeserver";
+    };
     # The remote, straight on the LAN: http://192.168.1.240:8095 or, through
     # the AdGuard *.home.arpa rewrite, http://tv.home.arpa:8095. Plain HTTP
     # (HTTPS needs a domain and a DNS token, see Oberon's README).
