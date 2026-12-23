@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "appstream-data": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1771522738,
+        "narHash": "sha256-uXNpJv687gJMITVYsfuGOywoElKxEcZMRd6HYVHFu24=",
+        "ref": "refs/heads/main",
+        "rev": "df1a03d7d838026f3c70ca18b1d8867f605ed51c",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/snowfallorg/nixos-appstream-data"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/snowfallorg/nixos-appstream-data"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795370043,
@@ -44,21 +61,22 @@
     },
     "oberon": {
       "inputs": {
+        "appstream-data": "appstream-data",
         "nixpkgs": "nixpkgs_2",
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1797935131,
-        "narHash": "sha256-CXvrYKyZgX0eJOU7jBEMZF3fsGbAaYIyBcfQm1z0hrw=",
+        "lastModified": 1798029613,
+        "narHash": "sha256-QOA18LCbL1xhlSa3zSHW585rsfSiwuDTj7Ccvps5HlM=",
         "owner": "OmarDardery",
         "repo": "oberon",
-        "rev": "977c191c1a7ff577665e89212dd2c75c06eb522a",
+        "rev": "986163c30371fc6bb77245a7971083593a6ed3f9",
         "type": "github"
       },
       "original": {
         "owner": "OmarDardery",
-        "ref": "app",
         "repo": "oberon",
+        "rev": "986163c30371fc6bb77245a7971083593a6ed3f9",
         "type": "github"
       }
     },

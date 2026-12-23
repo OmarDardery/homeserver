@@ -23,8 +23,17 @@ if [[ -s "$token_file" ]]; then
   nix_config+=$'\n'"access-tokens = github.com=$(<"$token_file")"
 fi
 
-echo '==> Fetching github:OmarDardery/homeserver and running the installer'
-NIX_CONFIG="$nix_config" nix run --refresh github:OmarDardery/homeserver
+echo '==> Fetching github:OmarDardery/homeserver'
+metadata="$(NIX_CONFIG="$nix_config" nix flake metadata --refresh --json github:OmarDardery/homeserver)"
+source="$(jq -r .path <<<"$metadata")"
+rev="$(jq -r .revision <<<"$metadata")"
+# A version without the TV screen would take it off this server.
+if [[ -f /etc/nixos/homeserver/tv.nix && ! -f "$source/tv.nix" ]]; then
+  echo 'The version on GitHub has no TV screen and would remove it; not updating. Merge the TV into main first.' >&2
+  exit 1
+fi
+echo '==> Running the installer'
+NIX_CONFIG="$nix_config" nix run "github:OmarDardery/homeserver/$rev"
 echo "==> Now deployed: $(cat /var/lib/homeserver/deployed-rev 2>/dev/null || echo unknown)"
 
 echo '==> Health check'
