@@ -185,30 +185,11 @@ The laptop's own screen is a TV-style home screen: [Oberon](https://github.com/O
 
 Oberon comes from the flake input `oberon` (pinned in [flake.lock](flake.lock)), and the installer adds it to the host flake in `/etc/nixos/flake.nix`. It is fetched without a token, so the Oberon repository must be public. The input is pinned to a commit of Oberon's `main`; switch it to Oberon's `release` branch once that exists.
 
-### Try it on the running server
+### Add it to a running server
 
-Do this while nothing is printing. It keeps your disk, users, SSH and NixOS version; `--no-printer-config` leaves the printer's files alone.
+While nothing is printing, press **Cockpit → Tools → Secrets → Server update**, then restart the server from Cockpit. Nothing needs to be added to the configuration; disks, users, SSH and the NixOS version stay. The first update compiles the TV software on the server, so it takes much longer than usual. A server that already runs a desktop login screen would have it fight the TV for the panel.
 
-```sh
-# 1. Should not say "active": a desktop login screen would fight the TV for the panel.
-systemctl is-active display-manager
-# 2. Keep a copy of the current configuration.
-sudo cp -a /etc/nixos /root/nixos.before-tv
-# 3. Install this branch.
-sudo nix --extra-experimental-features 'nix-command flakes' run --refresh \
-  'github:OmarDardery/homeserver?ref=dardery/modest-ritchie-vl7bio' -- --no-printer-config
-sudo reboot
-```
-
-To undo it:
-
-```sh
-sudo cp -a /root/nixos.before-tv/. /etc/nixos/
-sudo nixos-rebuild switch --flake path:/etc/nixos#homeserver
-sudo reboot
-```
-
-Until this is merged into `main`, Cockpit's **Update server** refuses, because `main` has no TV and would remove it.
+To go back to the text console, set `programs.oberon.enable = false;` in `/etc/nixos/configuration.nix` and rebuild.
 
 ## Checks
 
