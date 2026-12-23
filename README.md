@@ -1,6 +1,6 @@
 # Homeserver
 
-Native NixOS 26.05 homeserver: Cockpit, ble.sh, Klipper, Moonraker, Mainsail, AdGuard Home, an always-on Claude Code container and Podman with Cockpit container management.
+Native NixOS 26.05 homeserver: Cockpit, ble.sh, Klipper, Moonraker, Mainsail, AdGuard Home and Podman with Cockpit container management.
 
 ## Install
 
@@ -50,23 +50,6 @@ sudo systemctl restart aiostreams-stack
 ```
 
 The image uses the upstream latest tag, not an immutable digest. Back up the named volume and encrypted secret store and its age key before updating. Stopping the stack does not delete its data.
-
-## Claude Code (Podman, Remote Control)
-
-[claude/](claude) builds a self-contained container that runs `claude remote-control` in server mode around the clock (`claude-stack.service`). Drive it from the Claude app's **Code** tab on your phone or from [claude.ai/code](https://claude.ai/code): sessions are named `homeserver-…`, and several can run at once. It only makes outbound HTTPS connections to Anthropic, so there are no ports, tunnel routes or Access apps.
-
-- **Isolation:** no host folders are mounted. Claude sees only its own volumes: `claude-workspace` (`/workspace`, where it clones and edits repositories) and `claude-home` (`/home/node`: login, settings, history). It runs as an unprivileged user with all capabilities dropped, a read-only image, 4 GB memory limit.
-- **Permissions:** `acceptEdits`. File edits happen without asking; commands and other tools ask for approval on your phone (push notifications: enable them in the Claude app). Change `CLAUDE_PERMISSION_MODE` in [claude/compose.yaml](claude/compose.yaml) to switch.
-- **Sign in once** (needs a Pro, Max or higher plan; API keys and `claude setup-token` do not work with Remote Control). Until then the container waits and logs the hint:
-  ```sh
-  sudo podman exec -it claude claude auth login
-  ```
-  Open the printed link, approve, and paste the code back. Cockpit → **Podman containers → claude → Console** works too. The server starts within 30 seconds.
-- **Optional:** turn on **Require trusted devices** in your Claude account settings so only enrolled devices can steer these sessions.
-- **Updates:** Claude Code is pinned (`CLAUDE_CODE_VERSION` in [claude/Dockerfile](claude/Dockerfile)) and its auto-updater is off; bump the version and update the server. Logs: `sudo podman logs -f claude`. Restart: `sudo systemctl restart claude-stack`.
-- **GitHub access** for Claude, if wanted: give it a fine-grained token scoped to the repositories it may touch (for example with `git config --global credential.helper store` inside the container); nothing from the host is shared.
-
-Stopping the stack keeps both volumes. Back them up with the other Podman volumes.
 
 ## Cloudflare Tunnel (native systemd service)
 
