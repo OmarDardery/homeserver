@@ -8,7 +8,7 @@
   # TV home screen and phone remote on the laptop screen (tv.nix). Brings its
   # own pinned Umbriel release; don't make it follow this nixpkgs.
   # Pinned to a commit of main. Change to .../release once that branch exists.
-  inputs.oberon.url = "github:OmarDardery/oberon/986163c30371fc6bb77245a7971083593a6ed3f9";
+  inputs.oberon.url = "github:OmarDardery/oberon/9bb5478b8ebb2a8b9be39724f8b88a0f2537b3b8";
   outputs = { self, nixpkgs, sops-nix, oberon }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
