@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "appstream-data": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1771522738,
+        "narHash": "sha256-uXNpJv687gJMITVYsfuGOywoElKxEcZMRd6HYVHFu24=",
+        "ref": "refs/heads/main",
+        "rev": "df1a03d7d838026f3c70ca18b1d8867f605ed51c",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/snowfallorg/nixos-appstream-data"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/snowfallorg/nixos-appstream-data"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795370043,
@@ -16,9 +33,57 @@
         "type": "github"
       }
     },
+    "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-vaHcLEvJYSWZxA8JACbMyoInlrige/XJbC8mJBsitds=",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1143916.23bf3288d87f/nixexprs.tar.xz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
+        "lastModified": 1796840808,
+        "narHash": "sha256-/BtPGTioJrhfoKmAmXocXl74Wx/yhWGm0HCiJ/Fvmmk=",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1139489.a349d4b3ce42/nixexprs.tar.xz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
+      }
+    },
+    "oberon": {
+      "inputs": {
+        "appstream-data": "appstream-data",
+        "nixpkgs": "nixpkgs_2",
+        "umbriel": "umbriel"
+      },
+      "locked": {
+        "lastModified": 1798029613,
+        "narHash": "sha256-QOA18LCbL1xhlSa3zSHW585rsfSiwuDTj7Ccvps5HlM=",
+        "owner": "OmarDardery",
+        "repo": "oberon",
+        "rev": "986163c30371fc6bb77245a7971083593a6ed3f9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "OmarDardery",
+        "repo": "oberon",
+        "rev": "986163c30371fc6bb77245a7971083593a6ed3f9",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "nixpkgs": "nixpkgs",
+        "oberon": "oberon",
         "sops-nix": "sops-nix"
       }
     },
@@ -40,6 +105,48 @@
         "owner": "Mic92",
         "repo": "sops-nix",
         "rev": "d5abe5e53200ad48254e8e6bd95e6cef94e66577",
+        "type": "github"
+      }
+    },
+    "umbriel": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_3",
+        "xdg-desktop-portal-umbriel": "xdg-desktop-portal-umbriel"
+      },
+      "locked": {
+        "lastModified": 1797257263,
+        "narHash": "sha256-4lknZohnqxrnUgMvnxrdS9t2eUaJhp6aNgzhd8441Jo=",
+        "ref": "refs/tags/v1.1.0",
+        "rev": "612abd99c7713c36c07567bd1126533b5c75dc48",
+        "revCount": 1973,
+        "type": "git",
+        "url": "https://github.com/noctalia-dev/umbriel"
+      },
+      "original": {
+        "ref": "refs/tags/v1.1.0",
+        "type": "git",
+        "url": "https://github.com/noctalia-dev/umbriel"
+      }
+    },
+    "xdg-desktop-portal-umbriel": {
+      "inputs": {
+        "nixpkgs": [
+          "oberon",
+          "umbriel",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797186996,
+        "narHash": "sha256-ZJYtRI16vFnQR6eD8R9oAUUt86ECbj5zPsUVwILhH0c=",
+        "owner": "noctalia-dev",
+        "repo": "xdg-desktop-portal-umbriel",
+        "rev": "cec1474cb7f0cdc1ebe1d7087694aeef2d297140",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "xdg-desktop-portal-umbriel",
         "type": "github"
       }
     }

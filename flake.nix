@@ -5,12 +5,16 @@
     url = "github:Mic92/sops-nix/d5abe5e53200ad48254e8e6bd95e6cef94e66577";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, sops-nix }:
+  # TV home screen and phone remote on the laptop screen (tv.nix). Brings its
+  # own pinned Umbriel release; don't make it follow this nixpkgs.
+  # Pinned to a commit of main. Change to .../release once that branch exists.
+  inputs.oberon.url = "github:OmarDardery/oberon/986163c30371fc6bb77245a7971083593a6ed3f9";
+  outputs = { self, nixpkgs, sops-nix, oberon }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAll = nixpkgs.lib.genAttrs systems;
     in {
-      nixosModules.default = { imports = [ sops-nix.nixosModules.sops ./module.nix ]; };
+      nixosModules.default = { imports = [ sops-nix.nixosModules.sops oberon.nixosModules.default ./module.nix ]; };
       nixosConfigurations.test = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ self.nixosModules.default {
@@ -18,6 +22,11 @@
           fileSystems."/" = { device = "/dev/vda"; fsType = "ext4"; };
           boot.loader.grub.device = "/dev/vda";
         } ];
+      };
+      # The TV screen, booted in a virtual machine.
+      checks.x86_64-linux.tv = import ./tv-test.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        oberonModule = oberon.nixosModules.default;
       };
       packages = forAll (system:
         let
@@ -40,6 +49,7 @@
               export HOMESERVER_REV=${self.rev or self.dirtyRev or "unknown"}
               export HOMESERVER_NIXPKGS_REV=${nixpkgs.rev}
               export HOMESERVER_SOPS_REV=${sops-nix.rev}
+              export HOMESERVER_OBERON_REV=${oberon.rev}
               ${builtins.readFile ./install.sh}
             '';
           };

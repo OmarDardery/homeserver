@@ -30,6 +30,7 @@ After the AdGuard wizard, open **Filters → DNS rewrites → Add DNS rewrite** 
 | `http://aio.home.arpa` | AIOStreams (nginx proxy to loopback 8080) |
 | `http://adguard.home.arpa` | AdGuard Home admin (nginx proxy to 3000) |
 | `https://cockpit.home.arpa:9090` | Cockpit (its own self-signed HTTPS; the exact origin is allowed) |
+| `http://tv.home.arpa:8095` | Oberon phone remote for the TV screen (see TV screen below) |
 
 These are LAN-only names. AIOStreams still advertises its canonical `https://aio.dardery.work` URL in addon manifests, so install addons from that address. Cockpit is not proxied because it needs HTTPS end to end. The rewrite lives in AdGuard's own settings, which the wizard owns, so it is not declared in Nix.
 
@@ -170,9 +171,29 @@ Re-run the installation command to refresh the managed module; the host flake pi
 
 The repository is private, so the update reuses the fine-grained token saved under GitHub sync for this fetch (Contents: read and write also covers the download); without it, root's `access-tokens` in nix.conf is used. The service is never restarted by the switch it triggers, and the Cockpit page resumes the log after Cockpit reconnects. **Push to GitHub** replaces the encrypted file on GitHub with this server's ciphertext; values and the age key never leave the server. The button exists after one manual install of this version.
 
+## TV screen (Oberon)
+
+The laptop's own screen is a TV-style home screen: [Oberon](https://github.com/OmarDardery/oberon) on the Umbriel compositor, configured in [tv.nix](tv.nix). At boot the `tv` user logs straight into the Oberon session (greetd), so the panel shows tiles instead of the text console.
+
+- **Tiles:** Printer (Mainsail), AdGuard, Cockpit, System (btop in a terminal). Websites added from the remote become tiles too.
+- **Phone remote:** `http://192.168.1.240:8095` or `http://tv.home.arpa:8095`, on the LAN over plain HTTP. Tap **Show code on TV** and type the 6-digit code shown on the screen.
+- **Style:** Noctalia's colours by default. Change it in the remote's Settings › Style or with the TV's Style button. To set it here instead, use `programs.oberon.style` in `/etc/nixos/configuration.nix`: `noctalia`, `claude`, `vercel`, `dardery` or `wallpaper` (see Oberon's README).
+- **Idle:** screensaver after 5 minutes, screen off after 30. While Klipper prints or is paused, `homeserver-print-hold` keeps the screen on, and it goes off once the print is done. An open Printer tile stays up instead of the screensaver. The power button on the remote works at any time.
+- **Off switch:** `programs.oberon.enable = false;` in `/etc/nixos/configuration.nix` brings back the text console. Use this, not only `nixos-rebuild switch --rollback`: a rollback leaves `/etc/nixos` as it is, so the next rebuild brings the TV back.
+- **After an update** that changes the TV, reboot or `sudo systemctl restart greetd`; a rebuild doesn't interrupt a running session.
+- **Logs:** `sudo journalctl _UID=$(id -u tv) -b`. What a tile's program prints has the tile's ID in front.
+
+Oberon comes from the flake input `oberon` (pinned in [flake.lock](flake.lock)), and the installer adds it to the host flake in `/etc/nixos/flake.nix`. It is fetched without a token, so the Oberon repository must be public. The input is pinned to a commit of Oberon's `main`; switch it to Oberon's `release` branch once that exists.
+
+### Add it to a running server
+
+While nothing is printing, press **Cockpit → Tools → Secrets → Server update**, then restart the server from Cockpit. Nothing needs to be added to the configuration; disks, users, SSH and the NixOS version stay. The first update compiles the TV software on the server, so it takes much longer than usual. A server that already runs a desktop login screen would have it fight the TV for the panel.
+
+To go back to the text console, set `programs.oberon.enable = false;` in `/etc/nixos/configuration.nix` and rebuild.
+
 ## Checks
 
-CI evaluates a test NixOS host and checks the installer app. Hardware operation requires on-device verification.
+CI evaluates a test NixOS host, checks the installer app, and boots the TV screen in a virtual machine ([tv-test.nix](tv-test.nix)): login, home screen, every tile, the print-aware screen and recovery from a compositor crash. Hardware operation requires on-device verification.
 
 ## Secrets (SOPS + age + sops-nix)
 
