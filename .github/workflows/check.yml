@@ -12,11 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
       - run: bash -n install.sh && bash -n connect.sh && bash -n klipper-deploy.sh && bash -n secrets/update.sh
-      - run: sh -n claude/entrypoint.sh && docker compose -f claude/compose.yaml config --quiet
       - name: Installer copies every file the managed modules reference
         run: |
           missing=0
-          for nix in module.nix network-services.nix claude.nix secrets/default.nix; do
+          for nix in module.nix network-services.nix secrets/default.nix; do
             dir=$(dirname "$nix")
             for ref in $(grep -oE '\./[A-Za-z0-9_./-]+' "$nix" | sort -u); do
               path=$(realpath -m --relative-to=. "$dir/$ref")
