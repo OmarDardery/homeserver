@@ -78,7 +78,9 @@ pkgs.testers.runNixOSTest {
     with subtest("The phone terminal is on for oad only"):
         server.wait_for_unit("oberon-terminal.socket")
         server.succeed("systemctl cat oberon-terminal@.service | grep -- '\\--users.*oad.*--su'")
-        assert server.succeed("grep -o 'terminal[^}]*' /etc/oberon/config.json").count("oad") == 1
+        import json
+        users = json.loads(server.succeed("cat /etc/oberon/config.json"))["terminal"]["users"]
+        assert users == ["oad"], users
 
     with subtest("Every tile opens"):
         for app in ["printer", "adguard", "cockpit", "system"]:
