@@ -66,17 +66,17 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1798058662,
-        "narHash": "sha256-rj5lRZMeO2mgOjAKe1dJ5F3TI7TeLdbZMnLF6Y3xdq0=",
+        "lastModified": 1798132609,
+        "narHash": "sha256-KzmH+/bXU10k8spdMRKho58VvZ/gc6rhXK2oJJN7DbY=",
         "owner": "OmarDardery",
         "repo": "oberon",
-        "rev": "9bb5478b8ebb2a8b9be39724f8b88a0f2537b3b8",
+        "rev": "ba866ac5aec8cf02fd3237e8c056994ce0561fba",
         "type": "github"
       },
       "original": {
         "owner": "OmarDardery",
         "repo": "oberon",
-        "rev": "9bb5478b8ebb2a8b9be39724f8b88a0f2537b3b8",
+        "rev": "ba866ac5aec8cf02fd3237e8c056994ce0561fba",
         "type": "github"
       }
     },
