@@ -35,6 +35,12 @@ in {
       # would otherwise take the host name. autoUpdate stays off.
       configuration = lib.mkDefault "homeserver";
     };
+    # A terminal in the phone remote. It asks for that user's password on this
+    # server; over plain HTTP the password crosses the LAN unencrypted.
+    terminal = {
+      enable = lib.mkDefault true;
+      users = lib.mkDefault [ "oad" ];
+    };
     # The remote, straight on the LAN: http://192.168.1.240:8095 or, through
     # the AdGuard *.home.arpa rewrite, http://tv.home.arpa:8095. Plain HTTP
     # (HTTPS needs a domain and a DNS token, see Oberon's README).

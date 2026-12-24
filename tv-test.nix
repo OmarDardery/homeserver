@@ -75,6 +75,11 @@ pkgs.testers.runNixOSTest {
         failed = server.succeed("systemctl --failed --plain --no-legend").strip()
         assert not failed, failed
 
+    with subtest("The phone terminal is on for oad only"):
+        server.wait_for_unit("oberon-terminal.socket")
+        server.succeed("systemctl cat oberon-terminal@.service | grep -- '\\--users.*oad.*--su'")
+        assert server.succeed("grep -o 'terminal[^}]*' /etc/oberon/config.json").count("oad") == 1
+
     with subtest("Every tile opens"):
         for app in ["printer", "adguard", "cockpit", "system"]:
             server.succeed(tv(f"oberon open {app}"), timeout=120)

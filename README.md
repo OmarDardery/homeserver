@@ -160,6 +160,7 @@ The laptop's own screen is a TV-style home screen: [Oberon](https://github.com/O
 
 - **Tiles:** Printer (Mainsail), AdGuard, Cockpit, System (btop in a terminal). Websites added from the remote become tiles too.
 - **Get apps:** installs programs from nixpkgs from the TV or the phone. Set the PIN once, on the server or in Cockpit's Terminal: `sudo oberon store set-pin`. Don't use **Setup on GitHub** there: it replaces `/etc/nixos/flake.nix`, and Cockpit's **Update server** would stop working.
+- **Terminal:** the phone remote has a terminal for `oad`, which asks for that user's password. It is plain HTTP, so use it only on a network you trust.
 - **Phone remote:** `http://192.168.1.240:8095` or `http://tv.home.arpa:8095`, on the LAN over plain HTTP. Tap **Show code on TV** and type the 6-digit code shown on the screen.
 - **Style:** Noctalia's colours by default. Change it in the remote's Settings › Style or with the TV's Style button. To set it here instead, use `programs.oberon.style` in `/etc/nixos/configuration.nix`: `noctalia`, `claude`, `vercel`, `dardery` or `wallpaper` (see Oberon's README).
 - **Idle:** screensaver after 5 minutes, screen off after 30. While Klipper prints or is paused, `homeserver-print-hold` keeps the screen on, and it goes off once the print is done. An open Printer tile stays up instead of the screensaver. The power button on the remote works at any time.
