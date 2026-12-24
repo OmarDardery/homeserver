@@ -5,6 +5,8 @@
 #
 # - Keeps the printer's own SAVE_CONFIG block (z_offset, meshes, PID), unless --fresh:
 #   then the printer's block is dropped (kept in the backup) and the source's block is used.
+# - Values calibrated on the printer win: options set in that block are commented
+#   out in printer.cfg, as Klipper's own SAVE_CONFIG does.
 # - Backs up every file it replaces to deploy-backups/<time>/ (keeps 5).
 # - Refuses to run while a print is active or paused (exit 3).
 # - With --restart: restarts Klipper and, if it reports a configuration
@@ -74,6 +76,40 @@ if state="$(curl -fsS --max-time 3 "$moonraker/printer/objects/query?print_stats
   fi
 fi
 
+# Comment out options in printer.cfg that its SAVE_CONFIG block also sets.
+# Klipper would otherwise use the value above the block and silently ignore the
+# calibrated one (for example PID_CALIBRATE results).
+strip_saved() {
+  local file="$1" out="$1.tmp" line section='' key='' saved=' ' in_block=0 dup=0
+  local section_re='^\[([^]]+)\]' option_re='^([A-Za-z0-9_]+)[[:space:]]*[:=]'
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" =~ $marker ]]; then in_block=1; continue; fi
+    (( in_block )) || continue
+    line="${line#'#*#'}"; line="${line# }"
+    if [[ "$line" =~ $section_re ]]; then section="${BASH_REMATCH[1]}"
+    elif [[ "$line" =~ $option_re ]]; then key="${BASH_REMATCH[1]}"; saved+="<$section|${key,,}> "
+    fi
+  done < "$file"
+  section=''; in_block=0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" =~ $marker ]]; then in_block=1; fi
+    if (( ! in_block )); then
+      if [[ "$line" =~ $section_re ]]; then section="${BASH_REMATCH[1]}"; dup=0
+      elif [[ "$line" =~ $option_re ]]; then
+        key="${BASH_REMATCH[1]}"; dup=0
+        if [[ "$saved" == *" <$section|${key,,}> "* ]]; then
+          dup=1
+          echo "Using the printer's saved [$section] ${key,,}." >&2
+        fi
+      elif [[ ! "$line" =~ ^[[:space:]]+[^[:space:]] ]]; then dup=0
+      fi
+      if (( dup )); then line="#$line"; fi
+    fi
+    printf '%s\n' "$line"
+  done < "$file" > "$out"
+  mv "$out" "$file"
+}
+
 marker='^#\*# <-* SAVE_CONFIG -*>$'
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
@@ -84,6 +120,7 @@ if (( ! fresh )) && [[ -f "$dest/printer.cfg" ]] && grep -q "$marker" "$dest/pri
 else
   sed -n "/$marker/,\$p" "$main" >> "$staging/printer.cfg"
 fi
+strip_saved "$staging/printer.cfg"
 for file in "${extras[@]}"; do
   cp "$file" "$staging/$(basename "$file")"
 done
