@@ -181,6 +181,9 @@ if [[ -n "$age_key_source" || -f "$remote_cipher" ]]; then
   fi
 fi
 nixos-rebuild switch --flake "path:$root#homeserver"
+# A new photo demo is only a new commit in its own repository, which the rebuild
+# can't see. Restarting checks for one. It builds in the background.
+systemctl restart --no-block cv-demo.service || echo 'Could not restart cv-demo.' >&2
 # Record what is deployed so Cockpit can show pending updates.
 install -d -m 0755 /var/lib/homeserver
 printf '%s\n' "${HOMESERVER_REV:-unknown}" > /var/lib/homeserver/deployed-rev
