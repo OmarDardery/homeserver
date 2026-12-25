@@ -17,7 +17,6 @@ in {
   networking.firewall.allowedUDPPorts = [ 53 ];
 
   virtualisation.podman.enable = true;
-  services.cockpit.plugins = [ pkgs.cockpit-podman ];
   environment.systemPackages = [ pkgs.podman-compose pkgs.openssl pkgs.cloudflared connect ];
   systemd.sockets.podman.wantedBy = [ "sockets.target" ];
 

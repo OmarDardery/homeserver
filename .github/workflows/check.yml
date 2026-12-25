@@ -15,7 +15,7 @@ jobs:
       - name: Installer copies every file the managed modules reference
         run: |
           missing=0
-          for nix in module.nix network-services.nix secrets/default.nix; do
+          for nix in module.nix network-services.nix nixpit.nix showcase/images.nix secrets/default.nix; do
             dir=$(dirname "$nix")
             for ref in $(grep -oE '\./[A-Za-z0-9_./-]+' "$nix" | sort -u); do
               path=$(realpath -m --relative-to=. "$dir/$ref")
@@ -47,6 +47,8 @@ jobs:
       - run: nix build --no-update-lock-file .#packages.x86_64-linux.klipper-deploy
       - name: Boot the TV screen in a virtual machine
         run: nix build --no-update-lock-file -L .#checks.x86_64-linux.tv
+      - name: Boot NixPit next to AdGuard Home in a virtual machine
+        run: nix build --no-update-lock-file -L .#checks.x86_64-linux.nixpit
       - name: Validate Compose structure with dummy credentials
         run: |
           sudo mkdir -p /run/homeserver-secrets
