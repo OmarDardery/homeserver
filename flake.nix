@@ -12,7 +12,7 @@
   # Cockpit dashboard, KVM/libvirt and the demo VMs (nixpit.nix).
   # Pinned to a commit of dardery/jolly-dijkstra-3rqn5k. Change to main once it is merged.
   inputs.nixpit = {
-    url = "github:OmarDardery/NixPit/c798f2efcd14e6d9b13c945bc284dbcba9cbe8c3";
+    url = "github:OmarDardery/NixPit/60440bee50ebc464c8e38cf3f4f181f40dfbec5e";
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.sops-nix.follows = "sops-nix";
   };

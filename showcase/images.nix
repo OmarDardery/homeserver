@@ -1,7 +1,7 @@
 # Source images for the demo VMs (workloads.nix), pinned by hash.
 { pkgs }:
 let
-  nixosGuest = import "${pkgs.path}/nixos/lib/eval-config.nix" {
+  nixosGuest = import (pkgs.path + "/nixos/lib/eval-config.nix") {
     inherit (pkgs.stdenv.hostPlatform) system;
     modules = [ ./web.nix ];
   };

@@ -28,17 +28,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798234615,
-        "narHash": "sha256-Ms0RZV9fqHwuUoVpzbmBmyrZJVhqfNsRBUfaPwLoNxU=",
+        "lastModified": 1798236345,
+        "narHash": "sha256-MC5y8hfVo+GyAuGS9PVVrevP2fNFgykmecw0UU6LmYY=",
         "owner": "OmarDardery",
         "repo": "NixPit",
-        "rev": "c798f2efcd14e6d9b13c945bc284dbcba9cbe8c3",
+        "rev": "60440bee50ebc464c8e38cf3f4f181f40dfbec5e",
         "type": "github"
       },
       "original": {
         "owner": "OmarDardery",
         "repo": "NixPit",
-        "rev": "c798f2efcd14e6d9b13c945bc284dbcba9cbe8c3",
+        "rev": "60440bee50ebc464c8e38cf3f4f181f40dfbec5e",
         "type": "github"
       }
     },

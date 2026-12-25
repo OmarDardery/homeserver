@@ -11,7 +11,7 @@ in {
   services.nixpit = {
     enable = true;
     selfManaged = false;
-    repoSources.showcase = "${./showcase}";
+    repoSources.showcase = ./showcase;
     # AdGuard Home owns port 53 on every address; VMs use it as their DNS server.
     vmNetwork.dns = false;
   };
