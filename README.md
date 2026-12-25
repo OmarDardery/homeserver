@@ -60,14 +60,23 @@ The existing remotely managed `homelab` tunnel is the sole connector. Cloudflare
 | 3dprinter.dardery.work | http://127.0.0.1:80 | Cloudflare Access (owner only) |
 | aio.dardery.work | http://127.0.0.1:8080 | Application authentication |
 | cockpit.dardery.work | https://127.0.0.1:9090 | Cloudflare Access (owner only) |
+| cv.dardery.work | unix:/run/cv-demo/app.sock | Public, no login |
 
 Unmatched routes return 404. AdGuard remains LAN-only. Cockpit uses its local self-signed certificate; verification is disabled only for that loopback origin, and browser traffic remains HTTPS. The printer and Cockpit routes require valid Access JWTs at the connector.
 
 No tunnel token is required for installation. When ready, open **Cockpit → Tools → Secrets**, set `CLOUDFLARE_TUNNEL_TOKEN` to the Homelab connector token, and Save and apply. Alternatively run `sudo homeserver-connect` in a private terminal. Verify tunnel health in Cloudflare.
 
-Routing is deliberately remotely managed: the dashboard or API changes exact hostnames without a NixOS rebuild. [cloudflare/ingress.json](cloudflare/ingress.json) records the intended routes; it is a reference snapshot, not an automatically applied local configuration. Do not use a wildcard forwarding rule: the explicit routes preserve independent Access enforcement. A local reverse proxy would add another routing layer without benefit for these three services.
+Routing is deliberately remotely managed: the dashboard or API changes exact hostnames without a NixOS rebuild. [cloudflare/ingress.json](cloudflare/ingress.json) records the intended routes; it is a reference snapshot, not an automatically applied local configuration. Do not use a wildcard forwarding rule: the explicit routes preserve independent Access enforcement. A local reverse proxy would add another routing layer without benefit for these services.
 
 Migration: the old AIOStreams Cloudflared container is removed when the stack starts. Delete any obsolete `/var/lib/homeserver/aiostreams/cloudflared.env` after verifying the new tunnel. Do not delete the AIOStreams data volume.
+
+## Photo restoration demo (Podman)
+
+`cv-demo.service` builds the `web-demo` branch of [Computer-vision-final-project](https://github.com/OmarDardery/Computer-vision-final-project) on this server and serves it at `https://cv.dardery.work`. The first build downloads several hundred MB, takes several minutes and leaves a 1.8 GB image; follow it with `journalctl -fu cv-demo`.
+
+The page is public, so the container has no network at all: `cloudflared` reaches it through the socket `/run/cv-demo/app.sock`. It is also read-only, runs as `nobody`, and is limited to 3 GB of memory and 3 CPUs.
+
+After pushing to `web-demo`, `sudo systemctl restart cv-demo` builds and starts the new version. If GitHub is unreachable or the build fails, the previous version starts instead. Anyone who can push to that branch can change what the demo runs. Take it offline with `sudo systemctl stop cv-demo`.
 
 ## Printer
 
