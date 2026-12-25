@@ -37,6 +37,20 @@
         }
       },
       {
+        "hostname": "nixpit.dardery.work",
+        "service": "https://127.0.0.1:9090",
+        "originRequest": {
+          "noTLSVerify": true,
+          "access": {
+            "required": true,
+            "teamName": "dardery",
+            "audTag": [
+              "fd3724bfa9d591afc7c3b2ee0355e17fbb0edcb0ec4e4cc23702f2dc4202e6b8"
+            ]
+          }
+        }
+      },
+      {
         "service": "http_status:404"
       }
     ]

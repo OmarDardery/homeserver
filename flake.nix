@@ -9,12 +9,19 @@
   # own pinned Umbriel release; don't make it follow this nixpkgs.
   # Pinned to a commit of main. Change to .../release once that branch exists.
   inputs.oberon.url = "github:OmarDardery/oberon/9bb5478b8ebb2a8b9be39724f8b88a0f2537b3b8";
-  outputs = { self, nixpkgs, sops-nix, oberon }:
+  # Cockpit dashboard, KVM/libvirt and the demo VMs (nixpit.nix).
+  # Pinned to a commit of dardery/jolly-dijkstra-3rqn5k. Change to main once it is merged.
+  inputs.nixpit = {
+    url = "github:OmarDardery/NixPit/c798f2efcd14e6d9b13c945bc284dbcba9cbe8c3";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.sops-nix.follows = "sops-nix";
+  };
+  outputs = { self, nixpkgs, sops-nix, oberon, nixpit }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAll = nixpkgs.lib.genAttrs systems;
     in {
-      nixosModules.default = { imports = [ sops-nix.nixosModules.sops oberon.nixosModules.default ./module.nix ]; };
+      nixosModules.default = { imports = [ sops-nix.nixosModules.sops oberon.nixosModules.default nixpit.nixosModules.default ./module.nix ]; };
       nixosConfigurations.test = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ self.nixosModules.default {
@@ -27,6 +34,11 @@
       checks.x86_64-linux.tv = import ./tv-test.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         oberonModule = oberon.nixosModules.default;
+      };
+      # NixPit next to AdGuard Home, booted in a virtual machine.
+      checks.x86_64-linux.nixpit = import ./nixpit-test.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        modules = [ sops-nix.nixosModules.sops nixpit.nixosModules.default ];
       };
       packages = forAll (system:
         let
@@ -50,6 +62,7 @@
               export HOMESERVER_NIXPKGS_REV=${nixpkgs.rev}
               export HOMESERVER_SOPS_REV=${sops-nix.rev}
               export HOMESERVER_OBERON_REV=${oberon.rev}
+              export HOMESERVER_NIXPIT_REV=${nixpit.rev}
               ${builtins.readFile ./install.sh}
             '';
           };

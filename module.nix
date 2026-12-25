@@ -1,7 +1,7 @@
 { pkgs, lib, ... }:
 let data = "/srv/printer_data";
 in {
-  imports = [ ./network-services.nix ./secrets ./tv.nix ./cv-demo.nix ];
+  imports = [ ./network-services.nix ./secrets ./tv.nix ./cv-demo.nix ./nixpit.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   time.timeZone = lib.mkDefault "Africa/Cairo";
   security.polkit.enable = true;
@@ -29,13 +29,12 @@ in {
   services.udev.extraRules = ''
     SUBSYSTEM=="tty", KERNEL=="ttyACM*", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="614e", SYMLINK+="klipper-mcu", GROUP="dialout", MODE="0660"
   '';
+  # NixPit (nixpit.nix) enables Cockpit on port 9090; these are this server's settings.
   services.cockpit = {
-    enable = true;
-    port = 9090;
-    openFirewall = true;
     # NixOS merges these with its built-in localhost origin.
     allowed-origins = [
       "https://cockpit.dardery.work"
+      "https://nixpit.dardery.work"
       "https://192.168.1.9:9090"
       "https://192.168.1.240:9090"
       "https://cockpit.home.arpa:9090"

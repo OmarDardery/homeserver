@@ -1,6 +1,6 @@
 # Homeserver
 
-Native NixOS 26.05 homeserver: Cockpit, ble.sh, Klipper, Moonraker, Mainsail, AdGuard Home and Podman with Cockpit container management.
+Native NixOS 26.05 homeserver: [NixPit](https://github.com/OmarDardery/NixPit) (Cockpit, virtual machines), ble.sh, Klipper, Moonraker, Mainsail, AdGuard Home and Podman with Cockpit container management.
 
 ## Install
 
@@ -61,6 +61,7 @@ The existing remotely managed `homelab` tunnel is the sole connector. Cloudflare
 | aio.dardery.work | http://127.0.0.1:8080 | Application authentication |
 | cockpit.dardery.work | https://127.0.0.1:9090 | Cloudflare Access (owner only) |
 | cv.dardery.work | unix:/run/cv-demo/app.sock | Public, no login |
+| nixpit.dardery.work | https://127.0.0.1:9090 | Same Access application as Cockpit (owner only) |
 
 Unmatched routes return 404. AdGuard remains LAN-only. Cockpit uses its local self-signed certificate; verification is disabled only for that loopback origin, and browser traffic remains HTTPS. The printer and Cockpit routes require valid Access JWTs at the connector.
 
@@ -77,6 +78,24 @@ Migration: the old AIOStreams Cloudflared container is removed when the stack st
 The page is public, so the container has no network at all: `cloudflared` reaches it through the socket `/run/cv-demo/app.sock`. It is also read-only, runs as `nobody`, and is limited to 3 GB of memory and 3 CPUs.
 
 After pushing to `web-demo`, `sudo systemctl restart cv-demo` builds and starts the new version. If GitHub is unreachable or the build fails, the previous version starts instead. Anyone who can push to that branch can change what the demo runs. Take it offline with `sudo systemctl stop cv-demo`.
+
+## NixPit and the demo VMs
+
+[nixpit.nix](nixpit.nix) loads NixPit as a flake input. It provides Cockpit itself, so `module.nix` only adds this server's allowed addresses and login settings. Turning NixPit off (`services.nixpit.enable = false`) therefore also turns Cockpit off, including the Secrets page.
+
+This repository deploys the server, so NixPit's own update, rollback and secret actions are off; keep using **Cockpit → Tools → Secrets** to update. To move to a newer NixPit, change the commit in `flake.nix`, run `nix flake lock`, and update the server.
+
+| Demo VM | System | After a restart |
+|---|---|---|
+| showcase-debian | Debian 13 | keeps changes |
+| showcase-alpine | Alpine 3.25, live | starts fresh |
+| showcase-nixos | NixOS, live, serves `http://showcase.home.arpa` | starts fresh |
+
+Each uses 1 CPU and 1 GB of memory. Log in on the console in **Cockpit → Virtual machines** as `root`, without a password; nothing in the VMs accepts remote logins. They are declared in [showcase/](showcase). To stop one from starting, set `active = false` there.
+
+Disks in `/var/lib/libvirt/images` are created once and never overwritten. To reset one, shut the VM down, delete its disk, then run `sudo systemctl restart showcase-disks nixvirt`. The VMs need hardware virtualization (KVM) enabled in the BIOS; without it they are skipped. VMs get addresses from 192.168.122.0/24 and use AdGuard Home for DNS.
+
+When a custom flake imports this repository, `homeserver.nixosModules.default` already includes NixPit. If the installer cannot add it to an edited `/etc/nixos/flake.nix`, copy the `inputs.nixpit` line and `nixpit.nixosModules.default` from `install.sh`.
 
 ## Printer
 
@@ -200,7 +219,7 @@ To go back to the text console, set `programs.oberon.enable = false;` in `/etc/n
 
 ## Checks
 
-CI evaluates a test NixOS host, checks the installer app, and boots the TV screen in a virtual machine ([tv-test.nix](tv-test.nix)): login, home screen, every tile, the print-aware screen and recovery from a compositor crash. Hardware operation requires on-device verification.
+CI evaluates a test NixOS host, checks the installer app, and boots the TV screen in a virtual machine ([tv-test.nix](tv-test.nix)): login, home screen, every tile, the print-aware screen and recovery from a compositor crash. A second virtual machine ([nixpit-test.nix](nixpit-test.nix)) boots NixPit next to AdGuard Home and checks Cockpit, the shared DNS port and the demo disks; the demo VMs themselves are not started there. Hardware operation requires on-device verification.
 
 ## Secrets (SOPS + age + sops-nix)
 

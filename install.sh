@@ -79,7 +79,7 @@ restore() {
 trap restore EXIT
 install -d -m 0755 "$managed"
 touch "$managed/.homeserver-managed"
-for file in module.nix network-services.nix tv.nix cv-demo.nix compose.yaml aiostreams.env.example connect.sh; do
+for file in module.nix network-services.nix tv.nix cv-demo.nix nixpit.nix compose.yaml aiostreams.env.example connect.sh; do
   install -m 0644 "$HOMESERVER_SOURCE/$file" "$managed/$file"
 done
 # The Claude container was removed; its stored volumes stay on the server.
@@ -90,6 +90,10 @@ for file in default.nix backend.py update.sh; do
 done
 for file in manifest.json index.html index.js style.css; do
   install -m 0644 "$HOMESERVER_SOURCE/secrets/cockpit/$file" "$managed/secrets/cockpit/$file"
+done
+install -d -m 0755 "$managed/showcase"
+for file in workloads.nix images.nix web.nix; do
+  install -m 0644 "$HOMESERVER_SOURCE/showcase/$file" "$managed/showcase/$file"
 done
 rm -f "$managed/cloudflared.env.example"
 install -m 0644 "$HOMESERVER_SOURCE/printer-placeholder.cfg" "$managed/printer-placeholder.cfg"
@@ -104,10 +108,11 @@ if [[ ! -e "$root/flake.nix" ]]; then
     inputs.nixpkgs.follows = "nixpkgs";
   };
   inputs.oberon.url = "github:OmarDardery/oberon/$HOMESERVER_OBERON_REV";
-  outputs = { nixpkgs, sops-nix, oberon, ... }: {
+  inputs.nixpit = { url = "github:OmarDardery/NixPit/$HOMESERVER_NIXPIT_REV"; inputs.nixpkgs.follows = "nixpkgs"; inputs.sops-nix.follows = "sops-nix"; };
+  outputs = { nixpkgs, sops-nix, oberon, nixpit, ... }: {
     nixosConfigurations.homeserver = nixpkgs.lib.nixosSystem {
       system = "$(uname -m)-linux";
-      modules = [ ./configuration.nix sops-nix.nixosModules.sops oberon.nixosModules.default ./homeserver/module.nix ];
+      modules = [ ./configuration.nix sops-nix.nixosModules.sops oberon.nixosModules.default nixpit.nixosModules.default ./homeserver/module.nix ];
     };
   };
 }
@@ -135,9 +140,27 @@ else
   else
     sed -e 's@^  inputs.oberon.url = .*@  inputs.oberon.url = "'"$oberon_url"'";@' "$root/flake.nix" > "$tmp"
   fi
-  if ! grep -q 'oberon, \.\.\. }:' "$tmp" || ! grep -q 'oberon.nixosModules.default' "$tmp" || ! grep -qF "$oberon_url" "$tmp"; then
+  if ! grep -q 'outputs = {.* oberon, .*}:' "$tmp" || ! grep -q 'oberon.nixosModules.default' "$tmp" || ! grep -qF "$oberon_url" "$tmp"; then
     rm -f "$tmp"
     echo "Could not add Oberon to $root/flake.nix. Add the oberon input and oberon.nixosModules.default by hand (see README, TV screen)." >&2
+    exit 1
+  fi
+  chmod 0644 "$tmp"
+  mv "$tmp" "$root/flake.nix"
+  # Same for NixPit (Cockpit and the VMs, nixpit.nix).
+  nixpit_input="  inputs.nixpit = { url = \"github:OmarDardery/NixPit/$HOMESERVER_NIXPIT_REV\"; inputs.nixpkgs.follows = \"nixpkgs\"; inputs.sops-nix.follows = \"sops-nix\"; };"
+  tmp=$(mktemp "$root/.flake.XXXXXX")
+  if ! grep -q "inputs.nixpit" "$root/flake.nix"; then
+    sed -e "/^  outputs =/i\\$nixpit_input" \
+      -e 's/outputs = { nixpkgs, sops-nix, oberon, ... }:/outputs = { nixpkgs, sops-nix, oberon, nixpit, ... }:/' \
+      -e 's@oberon.nixosModules.default ./homeserver/module.nix \]@oberon.nixosModules.default nixpit.nixosModules.default ./homeserver/module.nix ]@' "$root/flake.nix" > "$tmp"
+    cp -n "$root/flake.nix" "$root/flake.nix.pre-nixpit"
+  else
+    sed -e "s@^  inputs.nixpit = .*@$nixpit_input@" "$root/flake.nix" > "$tmp"
+  fi
+  if ! grep -q 'nixpit, \.\.\. }:' "$tmp" || ! grep -q 'nixpit.nixosModules.default' "$tmp" || ! grep -qF "$nixpit_input" "$tmp"; then
+    rm -f "$tmp"
+    echo "Could not add NixPit to $root/flake.nix. Add the nixpit input and nixpit.nixosModules.default by hand (see README, NixPit)." >&2
     exit 1
   fi
   chmod 0644 "$tmp"

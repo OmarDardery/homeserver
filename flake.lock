@@ -17,6 +17,31 @@
         "url": "https://github.com/snowfallorg/nixos-appstream-data"
       }
     },
+    "nixpit": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixvirt": "nixvirt",
+        "sops-nix": [
+          "sops-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798234615,
+        "narHash": "sha256-Ms0RZV9fqHwuUoVpzbmBmyrZJVhqfNsRBUfaPwLoNxU=",
+        "owner": "OmarDardery",
+        "repo": "NixPit",
+        "rev": "c798f2efcd14e6d9b13c945bc284dbcba9cbe8c3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "OmarDardery",
+        "repo": "NixPit",
+        "rev": "c798f2efcd14e6d9b13c945bc284dbcba9cbe8c3",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795370043,
@@ -59,6 +84,26 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
       }
     },
+    "nixvirt": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpit",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1748140003,
+        "narHash": "sha256-DNBZmuk1YRM2PmwbHzVdXumRjCUzQkMarg4iI/37rOQ=",
+        "rev": "5dfe108fd859b122f9a96981cb6bc12297653d6c",
+        "revCount": 407,
+        "type": "tarball",
+        "url": "https://api.flakehub.com/f/pinned/AshleyYakeley/NixVirt/0.6.0/0197059a-e45f-7446-86b5-411ccc894ab0/source.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://flakehub.com/f/AshleyYakeley/NixVirt/%2A.tar.gz"
+      }
+    },
     "oberon": {
       "inputs": {
         "appstream-data": "appstream-data",
@@ -82,6 +127,7 @@
     },
     "root": {
       "inputs": {
+        "nixpit": "nixpit",
         "nixpkgs": "nixpkgs",
         "oberon": "oberon",
         "sops-nix": "sops-nix"
