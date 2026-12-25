@@ -1,7 +1,7 @@
 { pkgs, lib, ... }:
 let data = "/srv/printer_data";
 in {
-  imports = [ ./network-services.nix ./secrets ./tv.nix ./nixpit.nix ];
+  imports = [ ./network-services.nix ./secrets ./tv.nix ./cv-demo.nix ./nixpit.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   time.timeZone = lib.mkDefault "Africa/Cairo";
   security.polkit.enable = true;

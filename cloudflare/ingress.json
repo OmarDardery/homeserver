@@ -19,6 +19,10 @@
         "service": "http://127.0.0.1:8080"
       },
       {
+        "hostname": "cv.dardery.work",
+        "service": "unix:/run/cv-demo/app.sock"
+      },
+      {
         "hostname": "cockpit.dardery.work",
         "service": "https://127.0.0.1:9090",
         "originRequest": {
