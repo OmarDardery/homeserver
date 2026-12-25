@@ -79,7 +79,7 @@ restore() {
 trap restore EXIT
 install -d -m 0755 "$managed"
 touch "$managed/.homeserver-managed"
-for file in module.nix network-services.nix tv.nix cv-demo.nix nixpit.nix compose.yaml aiostreams.env.example connect.sh; do
+for file in module.nix network-services.nix tv.nix cv-demo.nix cockpit-login.nix nixpit.nix compose.yaml aiostreams.env.example connect.sh; do
   install -m 0644 "$HOMESERVER_SOURCE/$file" "$managed/$file"
 done
 # The Claude container was removed; its stored volumes stay on the server.
