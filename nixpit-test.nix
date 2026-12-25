@@ -42,6 +42,18 @@ pkgs.testers.runNixOSTest {
     server.succeed("systemctl restart showcase-disks.service")
     server.succeed(f"grep -x mine {disks}/showcase-alpine.qcow2")
 
+    # A VM that ignores the shutdown signal must not hold up a server restart.
+    server.succeed("virsh define ${pkgs.writeText "stubborn.xml" ''
+      <domain type='qemu'>
+        <name>stubborn</name><memory unit='MiB'>64</memory><vcpu>1</vcpu>
+        <os><type arch='x86_64' machine='q35'>hvm</type></os>
+        <features><acpi/></features>
+      </domain>
+    ''}", "virsh start stubborn")
+    server.succeed("timeout 150 systemctl stop libvirt-guests.service")
+    server.succeed("journalctl -u libvirt-guests --no-pager | grep -i stubborn")
+    server.succeed("virsh destroy stubborn", "virsh undefine stubborn")
+
     # Both panels ship the shared theme and its fonts.
     for panel in ["nixpit", "nixpit-vmhealth"]:
         server.succeed(f"test -r /etc/cockpit/share/cockpit/{panel}/theme.js")
