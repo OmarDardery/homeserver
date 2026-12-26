@@ -15,6 +15,9 @@ in {
     # AdGuard Home owns port 53 on every address; VMs use it as their DNS server.
     vmNetwork.dns = false;
   };
+  # Alpine's live system ignores the shutdown signal. By default the server would stop VMs
+  # one at a time and wait 5 minutes for each; ask all at once and wait 30 seconds.
+  virtualisation.libvirtd = { parallelShutdown = 3; shutdownTimeout = 30; };
   virtualisation.podman.defaultNetwork.settings.dns_enabled = lib.mkForce false;
   # The age identity is created by homeserver-secrets-init, never by sops-nix.
   sops.age.generateKey = false;

@@ -5,7 +5,7 @@
 pkgs.testers.runNixOSTest {
   name = "homeserver-nixpit";
   nodes.server = { lib, ... }: {
-    imports = modules ++ [ ./nixpit.nix ];
+    imports = modules ++ [ ./cockpit-login.nix ./nixpit.nix ];
     virtualisation = { cores = 2; memorySize = 3000; diskSize = 8000; };
     services.adguardhome = {
       enable = true;
@@ -41,6 +41,23 @@ pkgs.testers.runNixOSTest {
     server.succeed(f"echo mine > {disks}/showcase-alpine.qcow2")
     server.succeed("systemctl restart showcase-disks.service")
     server.succeed(f"grep -x mine {disks}/showcase-alpine.qcow2")
+
+    # A VM that ignores the shutdown signal must not hold up a server restart.
+    server.succeed("virsh define ${pkgs.writeText "stubborn.xml" ''
+      <domain type='qemu'>
+        <name>stubborn</name><memory unit='MiB'>64</memory><vcpu>1</vcpu>
+        <os><type arch='x86_64' machine='q35'>hvm</type></os>
+        <features><acpi/></features>
+      </domain>
+    ''}", "virsh start stubborn")
+    server.succeed("timeout 150 systemctl stop libvirt-guests.service")
+    server.succeed("journalctl -u libvirt-guests --no-pager | grep -i stubborn")
+    server.succeed("virsh destroy stubborn", "virsh undefine stubborn")
+
+    # Cockpit serves the patched login page (cockpit-login.nix), over https and plain http.
+    for url in ["https://127.0.0.1:9090", "http://127.0.0.1:9090"]:
+        server.succeed(f"curl -fsk {url}/ | grep -F 'static/login.js?homeserver=1'")
+        server.succeed(f"curl -fsk '{url}/cockpit/static/login.js?homeserver=1' | grep -F 'window.location.replace(window.location.href)'")
 
     # Both panels ship the shared theme and its fonts.
     for panel in ["nixpit", "nixpit-vmhealth"]:
